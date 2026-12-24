@@ -34,6 +34,8 @@ object BeaconFactory {
         ipv4Addresses = identity.ipv4Addresses,
         gateway = identity.gateway,
         dnsServers = identity.dnsServers,
+        // So um agente Windows sabe desligar outros Windows (shutdown /m).
+        canGateway = identity.isWindows,
     )
 
     /**

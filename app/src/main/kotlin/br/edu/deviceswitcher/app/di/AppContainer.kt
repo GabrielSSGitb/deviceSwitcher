@@ -10,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import br.edu.deviceswitcher.control.api.ControllerRegistry
 import br.edu.deviceswitcher.control.api.PairingSecretStore
 import br.edu.deviceswitcher.control.protocols.CompanionAgentController
+import br.edu.deviceswitcher.control.protocols.LanGatewayController
 import br.edu.deviceswitcher.control.protocols.RokuEcpController
 import br.edu.deviceswitcher.control.protocols.SamsungTizenController
 import br.edu.deviceswitcher.control.protocols.WakeOnLanController
@@ -96,6 +97,16 @@ class AppContainer(private val context: Context) {
                     ioDispatcher = dispatchers.io,
                 ),
                 WakeOnLanController(ioDispatcher = dispatchers.io),
+                LanGatewayController(
+                    id = LanGatewayController.CONTROLLER_WINDOWS,
+                    method = "windows",
+                    ioDispatcher = dispatchers.io,
+                ),
+                LanGatewayController(
+                    id = LanGatewayController.CONTROLLER_ANDROID,
+                    method = "android",
+                    ioDispatcher = dispatchers.io,
+                ),
             ),
         )
     }

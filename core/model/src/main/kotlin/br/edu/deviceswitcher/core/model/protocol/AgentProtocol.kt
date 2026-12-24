@@ -16,6 +16,9 @@ object AgentProtocol {
     const val PATH_COMMAND = "/v1/command"
     const val PATH_STATUS = "/v1/status"
 
+    /** Comando contra OUTRO PC da rede, com o agente como intermediario (gateway). */
+    const val PATH_REMOTE = "/v1/remote"
+
     const val HEADER_TIMESTAMP = "X-DSW-Timestamp"
     const val HEADER_NONCE = "X-DSW-Nonce"
     const val HEADER_SIGNATURE = "X-DSW-Signature"
@@ -50,6 +53,8 @@ data class AgentBeacon(
     @SerialName("ipv4") val ipv4Addresses: List<String> = emptyList(),
     @SerialName("gateway") val gateway: String? = null,
     @SerialName("dns") val dnsServers: List<String> = emptyList(),
+    // true quando este agente sabe desligar OUTROS PCs Windows da rede (via shutdown /m).
+    @SerialName("can_gateway") val canGateway: Boolean = false,
 )
 
 @Serializable
@@ -72,6 +77,26 @@ data class CommandRequest(
     @SerialName("grace_seconds") val graceSeconds: Int = 0,
     @SerialName("force") val force: Boolean = false,
 )
+
+/**
+ * Comando que o agente executa contra OUTRO host da rede (gateway).
+ *
+ * @param method como o agente alcanca o alvo: "windows" usa `shutdown /m`;
+ *   "android" usa `adb reboot` sobre a depuracao sem fio.
+ */
+@Serializable
+data class RemoteCommandRequest(
+    @SerialName("target") val target: String,
+    @SerialName("capability") val capability: String,
+    @SerialName("grace_seconds") val graceSeconds: Int = 0,
+    @SerialName("force") val force: Boolean = false,
+    @SerialName("method") val method: String = METHOD_WINDOWS,
+) {
+    companion object {
+        const val METHOD_WINDOWS = "windows"
+        const val METHOD_ANDROID = "android"
+    }
+}
 
 @Serializable
 data class CommandResponse(

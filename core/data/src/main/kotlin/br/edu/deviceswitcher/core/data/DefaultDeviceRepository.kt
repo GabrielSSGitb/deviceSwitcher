@@ -4,10 +4,13 @@ import br.edu.deviceswitcher.control.api.ControllerRegistry
 import br.edu.deviceswitcher.control.api.PairingResult
 import br.edu.deviceswitcher.core.common.AppDispatchers
 import br.edu.deviceswitcher.core.common.Logger
+import br.edu.deviceswitcher.core.model.ControlCapability
 import br.edu.deviceswitcher.core.model.ControlCommand
+import br.edu.deviceswitcher.core.model.ControlEndpoint
 import br.edu.deviceswitcher.core.model.ControlResult
 import br.edu.deviceswitcher.core.model.DeviceEvidence
 import br.edu.deviceswitcher.core.model.DiscoveredDevice
+import br.edu.deviceswitcher.core.model.OsFamily
 import br.edu.deviceswitcher.core.model.fingerprint.DeviceAggregator
 import br.edu.deviceswitcher.core.model.fingerprint.DistanceEstimator
 import br.edu.deviceswitcher.discovery.api.DeviceScanner
@@ -150,11 +153,64 @@ class DefaultDeviceRepository(
             val aggregator = DeviceAggregator(
                 distanceEstimator = DistanceEstimator(),
             )
-            aggregator.aggregate(applyOverrides(snapshot, overrides))
+            withLanGateways(aggregator.aggregate(applyOverrides(snapshot, overrides)))
         }
 
         _devices.value = aggregated.map { controllerRegistry.withPairingState(it) }
     }
+
+    /**
+     * Cruza a lista inteira: um agente Windows rodando na rede pode desligar OUTROS PCs
+     * Windows que nao tem agente proprio, via `shutdown /m`. Este passo liga os dois -
+     * algo que o agregador, que olha cada aparelho isolado, nao teria como fazer.
+     */
+    private fun withLanGateways(devices: List<DiscoveredDevice>): List<DiscoveredDevice> {
+        // Qualquer agente serve de gateway (adb roda em qualquer SO); so o `shutdown /m`
+        // exige um agente Windows. Pegamos os dois tipos de ancora.
+        val anyAgent = devices.firstNotNullOfOrNull { d ->
+            d.endpoints.firstOrNull { it.controllerId == CONTROLLER_AGENT }
+        } ?: return devices
+        val windowsAgent = devices.firstOrNull {
+            it.identity.osFamily == OsFamily.WINDOWS &&
+                it.endpoints.any { e -> e.controllerId == CONTROLLER_AGENT }
+        }?.endpoints?.firstOrNull { it.controllerId == CONTROLLER_AGENT }
+
+        return devices.map { device ->
+            val ip = device.ipAddress ?: return@map device
+            val hasOwnAgent = device.endpoints.any { it.controllerId == CONTROLLER_AGENT }
+            if (hasOwnAgent) return@map device
+
+            val extra = when {
+                // Outro PC Windows -> gateway via shutdown /m (precisa de agente Windows).
+                device.identity.osFamily == OsFamily.WINDOWS && windowsAgent != null &&
+                    ip != windowsAgent.host ->
+                    ControlEndpoint(
+                        controllerId = CONTROLLER_LAN_GATEWAY,
+                        host = windowsAgent.host,
+                        port = windowsAgent.port,
+                        capabilities = setOf(ControlCapability.POWER_OFF, ControlCapability.REBOOT),
+                        targetHost = ip,
+                    )
+
+                // Android com ADB alcancavel -> gateway via `adb reboot`.
+                device.identity.osFamily == OsFamily.ANDROID && hasAdbReachable(device) ->
+                    ControlEndpoint(
+                        controllerId = CONTROLLER_ANDROID_GATEWAY,
+                        host = anyAgent.host,
+                        port = anyAgent.port,
+                        capabilities = setOf(ControlCapability.POWER_OFF, ControlCapability.REBOOT),
+                        targetHost = ip,
+                    )
+
+                else -> null
+            }
+            if (extra == null) device else device.copy(endpoints = device.endpoints + extra)
+        }
+    }
+
+    private fun hasAdbReachable(device: DiscoveredDevice): Boolean =
+        ADB_WIFI_PORT in device.openPorts ||
+            device.services.any { it.contains("adb", ignoreCase = true) }
 
     private fun applyOverrides(
         evidence: List<DeviceEvidence>,
@@ -179,5 +235,9 @@ class DefaultDeviceRepository(
 
     private companion object {
         const val GRACE_MILLIS = 2_000L
+        const val CONTROLLER_AGENT = "companion-agent"
+        const val CONTROLLER_LAN_GATEWAY = "lan-gateway"
+        const val CONTROLLER_ANDROID_GATEWAY = "android-gateway"
+        const val ADB_WIFI_PORT = 5555
     }
 }

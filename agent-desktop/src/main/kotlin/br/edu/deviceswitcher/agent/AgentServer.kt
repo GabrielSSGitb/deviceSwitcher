@@ -6,6 +6,7 @@ import br.edu.deviceswitcher.core.model.protocol.CommandRequest
 import br.edu.deviceswitcher.core.model.protocol.CommandResponse
 import br.edu.deviceswitcher.core.model.protocol.HmacSigner
 import br.edu.deviceswitcher.core.model.protocol.PairRequest
+import br.edu.deviceswitcher.core.model.protocol.RemoteCommandRequest
 import br.edu.deviceswitcher.core.model.protocol.PairResponse
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -41,6 +42,9 @@ class AgentServer(
         }
         httpServer.createContext(AgentProtocol.PATH_COMMAND) { exchange ->
             handle(exchange) { handleCommand(exchange) }
+        }
+        httpServer.createContext(AgentProtocol.PATH_REMOTE) { exchange ->
+            handle(exchange) { handleRemote(exchange) }
         }
 
         httpServer.start()
@@ -132,6 +136,47 @@ class AgentServer(
             outcome.message,
         )
     }
+
+    private fun handleRemote(exchange: HttpExchange) {
+        if (exchange.requestMethod != "POST") {
+            respond(exchange, HTTP_METHOD_NOT_ALLOWED, "")
+            return
+        }
+        val body = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
+        if (requirePairing && autenticar(exchange, body)) return
+
+        val request = runCatching { json.decodeFromString<RemoteCommandRequest>(body) }.getOrNull()
+        val capability = request?.capability
+            ?.let { name -> runCatching { ControlCapability.valueOf(name) }.getOrNull() }
+        if (request == null || capability == null || !isPrivateAddress(request.target)) {
+            respondCommand(exchange, HTTP_BAD_REQUEST, false, "Pedido remoto invalido.")
+            return
+        }
+
+        println("Comando remoto (${request.method}): ${capability.label} -> ${request.target}")
+        val outcome = when (request.method) {
+            RemoteCommandRequest.METHOD_ANDROID ->
+                executor.executeAndroidReboot(request.target, capability)
+
+            else ->
+                executor.executeRemote(
+                    identity, request.target, capability, request.graceSeconds, request.force,
+                )
+        }
+        respondCommand(
+            exchange,
+            if (outcome.success) HTTP_OK else HTTP_INTERNAL_ERROR,
+            outcome.success,
+            outcome.message,
+        )
+    }
+
+    /** O gateway so vale para a rede local - nunca encaminha para a internet. */
+    private fun isPrivateAddress(host: String): Boolean = runCatching {
+        java.net.InetAddress.getByName(host).let {
+            it.isSiteLocalAddress || it.isLoopbackAddress || it.isLinkLocalAddress
+        }
+    }.getOrDefault(false)
 
     /**
      * Valida assinatura, janela de tempo e nonce (modo seguro).

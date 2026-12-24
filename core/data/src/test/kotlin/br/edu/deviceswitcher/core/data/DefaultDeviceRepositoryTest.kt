@@ -208,6 +208,102 @@ class DefaultDeviceRepositoryTest {
         }
     }
 
+
+    @Test
+    fun `agente Windows vira gateway para desligar outro PC Windows sem agente`() = runTest {
+        val agentEvidence = DeviceEvidence(
+            source = DeviceSource.COMPANION_AGENT,
+            transport = Transport.WIFI,
+            observedAtEpochMs = 1_000L,
+            ipAddress = "192.168.1.6",
+            reportedOs = "Windows 11",
+            agentPort = KnownPorts.DEVICE_SWITCHER_AGENT,
+            agentRequiresPairing = false,
+        )
+        val outroWindows = evidence("192.168.1.50", KnownPorts.SMB)
+            .copy(openPorts = setOf(KnownPorts.SMB, KnownPorts.MSRPC, KnownPorts.RDP))
+
+        val repo = repository(
+            listOf(FakeScanner("a", evidence = listOf(agentEvidence, outroWindows))),
+            this,
+        )
+        repo.scan(shortScan)
+
+        val alvo = repo.devices.value.single { it.ipAddress == "192.168.1.50" }
+        val gateway = alvo.endpoints.firstOrNull { it.controllerId == "lan-gateway" }
+        assertTrue("o outro Windows deveria ganhar endpoint de gateway", gateway != null)
+        assertEquals("192.168.1.6", gateway!!.host)
+        assertEquals("192.168.1.50", gateway.targetHost)
+        assertTrue(ControlCapability.POWER_OFF in alvo.capabilities)
+    }
+
+    @Test
+    fun `sem agente na rede, outro Windows nao ganha gateway`() = runTest {
+        val outroWindows = evidence("192.168.1.50", KnownPorts.SMB)
+            .copy(openPorts = setOf(KnownPorts.SMB, KnownPorts.MSRPC))
+
+        val repo = repository(
+            listOf(FakeScanner("a", evidence = listOf(outroWindows))),
+            this,
+        )
+        repo.scan(shortScan)
+
+        val alvo = repo.devices.value.single()
+        assertTrue(alvo.endpoints.none { it.controllerId == "lan-gateway" })
+    }
+
+
+    @Test
+    fun `Android com ADB aberto ganha gateway via agente`() = runTest {
+        val agentEvidence = DeviceEvidence(
+            source = DeviceSource.COMPANION_AGENT,
+            transport = Transport.WIFI,
+            observedAtEpochMs = 1_000L,
+            ipAddress = "192.168.1.6",
+            reportedOs = "Windows 11",
+            agentPort = KnownPorts.DEVICE_SWITCHER_AGENT,
+            agentRequiresPairing = false,
+        )
+        val android = evidence("192.168.1.30", KnownPorts.ADB)
+            .copy(openPorts = setOf(KnownPorts.ADB))
+
+        val repo = repository(
+            listOf(FakeScanner("a", evidence = listOf(agentEvidence, android))),
+            this,
+        )
+        repo.scan(shortScan)
+
+        val alvo = repo.devices.value.single { it.ipAddress == "192.168.1.30" }
+        val gw = alvo.endpoints.firstOrNull { it.controllerId == "android-gateway" }
+        assertTrue("Android com ADB deveria ganhar gateway", gw != null)
+        assertEquals("192.168.1.6", gw!!.host)
+        assertEquals("192.168.1.30", gw.targetHost)
+    }
+
+    @Test
+    fun `Android sem ADB alcancavel nao ganha gateway`() = runTest {
+        val agentEvidence = DeviceEvidence(
+            source = DeviceSource.COMPANION_AGENT,
+            transport = Transport.WIFI,
+            observedAtEpochMs = 1_000L,
+            ipAddress = "192.168.1.6",
+            reportedOs = "Windows 11",
+            agentPort = KnownPorts.DEVICE_SWITCHER_AGENT,
+            agentRequiresPairing = false,
+        )
+        // Android identificado por hostname, sem porta ADB.
+        val android = evidence("192.168.1.31").copy(hostname = "Galaxy-android")
+
+        val repo = repository(
+            listOf(FakeScanner("a", evidence = listOf(agentEvidence, android))),
+            this,
+        )
+        repo.scan(shortScan)
+
+        val alvo = repo.devices.value.single { it.ipAddress == "192.168.1.31" }
+        assertTrue(alvo.endpoints.none { it.controllerId == "android-gateway" })
+    }
+
     @Test
     fun `comandos sao delegados ao registro de controladores`() = runTest {
         val repo = repository(
