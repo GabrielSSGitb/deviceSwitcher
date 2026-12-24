@@ -1,5 +1,7 @@
 package br.edu.deviceswitcher.core.model
 
+import br.edu.deviceswitcher.core.model.fingerprint.AppleContinuity
+import br.edu.deviceswitcher.core.model.fingerprint.BleServiceUuids
 import br.edu.deviceswitcher.core.model.fingerprint.KnownPorts
 import br.edu.deviceswitcher.core.model.fingerprint.MdnsServices
 import br.edu.deviceswitcher.core.model.fingerprint.OsFingerprinter
@@ -150,6 +152,116 @@ class OsFingerprinterTest {
         assertEquals(OsFamily.WINDOWS, identity.osFamily)
         assertEquals("Dell OptiPlex 7090", identity.model)
         assertEquals(1.0f, identity.confidence, 0.001f)
+    }
+
+    @Test
+    fun `iPhone moderno identificado por BLE Continuity com MAC aleatorio`() {
+        // Cenario real: iPhone 16 parado, MAC aleatorio, nenhuma porta aberta.
+        // So o BLE delata - e e o suficiente.
+        val identity = OsFingerprinter.identify(
+            listOf(
+                evidence(DeviceSource.BLE_ADVERTISING, Transport.BLE) {
+                    copy(
+                        bluetoothAddress = "7E:AB:CD:EF:00:11",
+                        bleCompanyId = 0x004C,
+                        appleContinuityType = AppleContinuity.NEARBY_INFO,
+                    )
+                },
+            ),
+        )
+
+        assertEquals(OsFamily.IOS, identity.osFamily)
+        assertEquals(DeviceKind.PHONE, identity.kind)
+        assertEquals("Apple", identity.manufacturer)
+    }
+
+    @Test
+    fun `AirPods identificados pelo pareamento de proximidade, nao viram iPhone`() {
+        val identity = OsFingerprinter.identify(
+            listOf(
+                evidence(DeviceSource.BLE_ADVERTISING, Transport.BLE) {
+                    copy(
+                        bluetoothAddress = "A2:00:11:22:33:44",
+                        bleCompanyId = 0x004C,
+                        appleContinuityType = AppleContinuity.PROXIMITY_PAIRING,
+                    )
+                },
+            ),
+        )
+
+        assertEquals(DeviceKind.SPEAKER, identity.kind)
+        assertEquals("Apple", identity.manufacturer)
+    }
+
+    @Test
+    fun `Android recente identificado por Fast Pair com MAC aleatorio`() {
+        val identity = OsFingerprinter.identify(
+            listOf(
+                evidence(DeviceSource.BLE_ADVERTISING, Transport.BLE) {
+                    copy(
+                        bluetoothAddress = "A6:11:22:33:44:55",
+                        bleServiceUuids = setOf(BleServiceUuids.GOOGLE_FAST_PAIR),
+                    )
+                },
+            ),
+        )
+
+        assertEquals(OsFamily.ANDROID, identity.osFamily)
+        assertEquals(DeviceKind.PHONE, identity.kind)
+    }
+
+    @Test
+    fun `iPhone identificado pelo servico mDNS rdlink`() {
+        val identity = OsFingerprinter.identify(
+            listOf(
+                evidence(DeviceSource.MDNS) {
+                    copy(serviceTypes = setOf(MdnsServices.RDLINK))
+                },
+            ),
+        )
+
+        assertEquals(OsFamily.IOS, identity.osFamily)
+        assertEquals("Apple", identity.manufacturer)
+    }
+
+    @Test
+    fun `Android com depuracao sem fio identificado pelo pareamento ADB`() {
+        val identity = OsFingerprinter.identify(
+            listOf(
+                evidence(DeviceSource.MDNS) {
+                    copy(serviceTypes = setOf(MdnsServices.ADB_TLS_PAIRING))
+                },
+            ),
+        )
+
+        assertEquals(OsFamily.ANDROID, identity.osFamily)
+    }
+
+    @Test
+    fun `MAC aleatorio sozinho marca como celular sem fingir saber o sistema`() {
+        val identity = OsFingerprinter.identify(
+            listOf(
+                evidence(DeviceSource.BLUETOOTH_CLASSIC, Transport.BLUETOOTH_CLASSIC) {
+                    copy(bluetoothAddress = "AE:11:22:33:44:55", rssiDbm = -60)
+                },
+            ),
+        )
+
+        // Sabe que e celular; nao inventa o SO (fica desconhecido, sem pista de plataforma).
+        assertEquals(DeviceKind.PHONE, identity.kind)
+        assertEquals(OsFamily.UNKNOWN, identity.osFamily)
+    }
+
+    @Test
+    fun `MAC de fabrica nao dispara o sinal de celular aleatorio`() {
+        val identity = OsFingerprinter.identify(
+            listOf(
+                evidence(DeviceSource.ARP) { copy(macAddress = "A4:83:E7:11:22:33") },
+            ),
+        )
+
+        // A4:83:E7 e OUI real da Apple; nao e MAC aleatorio.
+        assertTrue(identity.rationale.none { it.contains("aleatorio") })
     }
 
     @Test

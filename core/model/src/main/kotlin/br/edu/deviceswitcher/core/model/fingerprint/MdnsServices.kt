@@ -7,6 +7,12 @@ object MdnsServices {
     const val AIRPLAY = "_airplay._tcp"
     const val RAOP = "_raop._tcp"
     const val COMPANION_LINK = "_companion-link._tcp"
+    // Continuidade e sincronizacao entre iPhone/iPad/Mac - exclusivo do ecossistema Apple.
+    const val RDLINK = "_rdlink._tcp"
+    const val APPLE_MOBDEV = "_apple-mobdev2._tcp"
+    const val AIRDROP = "_airdrop._tcp"
+    // Pareamento do ADB sem fio: so o Android com depuracao wireless anuncia.
+    const val ADB_TLS_PAIRING = "_adb-tls-pairing._tcp"
     const val DEVICE_INFO = "_device-info._tcp"
     const val SMB = "_smb._tcp"
     const val WORKSTATION = "_workstation._tcp"
@@ -22,8 +28,9 @@ object MdnsServices {
     const val DEVICE_SWITCHER = "_deviceswitcher._tcp"
 
     val discoverable: List<String> = listOf(
-        DEVICE_SWITCHER, GOOGLE_CAST, ANDROID_TV_REMOTE, ADB_TLS, AIRPLAY, RAOP,
-        COMPANION_LINK, DEVICE_INFO, SMB, WORKSTATION, SFTP, IPP, PRINTER, PDL,
+        DEVICE_SWITCHER, GOOGLE_CAST, ANDROID_TV_REMOTE, ADB_TLS, ADB_TLS_PAIRING,
+        AIRPLAY, RAOP, COMPANION_LINK, RDLINK, APPLE_MOBDEV, AIRDROP, DEVICE_INFO,
+        SMB, WORKSTATION, SFTP, IPP, PRINTER, PDL,
         SPOTIFY_CONNECT, SONOS, HOMEKIT, ROKU, HTTP,
     )
 }

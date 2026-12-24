@@ -29,6 +29,10 @@ data class DeviceEvidence(
     val rssiDbm: Int? = null,
     val txPowerDbm: Int? = null,
 
+    val bleServiceUuids: Set<String> = emptySet(),
+
+    val appleContinuityType: Int? = null,
+
     val reportedOs: String? = null,
     val reportedOsVersion: String? = null,
     val reportedModel: String? = null,

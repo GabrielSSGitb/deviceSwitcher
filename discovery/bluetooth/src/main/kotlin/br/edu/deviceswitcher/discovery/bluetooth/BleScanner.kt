@@ -109,6 +109,19 @@ class BleScanner(
             if (data.size() > 0) data.keyAt(0) else null
         }
 
+        // Primeiro byte dos dados de fabricante da Apple = tipo de mensagem Continuity.
+        // E o que distingue um iPhone/iPad ativo de "algum aparelho Apple".
+        val continuityType = record
+            ?.getManufacturerSpecificData(APPLE_COMPANY_ID)
+            ?.takeIf { it.isNotEmpty() }
+            ?.get(0)
+            ?.toInt()
+            ?.and(0xFF)
+
+        val serviceUuids = record?.serviceUuids
+            ?.mapNotNullTo(mutableSetOf()) { it?.uuid?.toString() }
+            .orEmpty()
+
         return DeviceEvidence(
             source = DeviceSource.BLE_ADVERTISING,
             transport = Transport.BLE,
@@ -116,6 +129,8 @@ class BleScanner(
             bluetoothAddress = result.device.address,
             hostname = record?.deviceName?.takeIf { it.isNotBlank() },
             bleCompanyId = companyId,
+            bleServiceUuids = serviceUuids,
+            appleContinuityType = continuityType,
             rssiDbm = result.rssi,
             txPowerDbm = txPower,
         )
@@ -125,5 +140,6 @@ class BleScanner(
         const val SCANNER_ID = "ble"
 
         private const val TX_POWER_UNAVAILABLE = Int.MIN_VALUE
+        private const val APPLE_COMPANY_ID = 0x004C
     }
 }

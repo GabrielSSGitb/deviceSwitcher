@@ -26,8 +26,8 @@ Então o app faz o que é real. A tabela abaixo é o escopo honesto do projeto:
 | Smart TV Samsung (Tizen) | ✅ | ✅ | ✅ standby | WebSocket da API de controle remoto |
 | Roku / streaming stick | ✅ | ✅ | ✅ standby | Roku ECP (HTTP, sem autenticação) |
 | Chromecast / Google TV | ✅ | ✅ | ❌ | O Cast não expõe desligamento |
-| Android / Android TV | ✅ | ✅ | ❌ | Exigiria ADB pareado ou app do fabricante |
-| iPhone / iPad | ✅ | ✅ | ❌ | A Apple não expõe nada disso, e não há contorno |
+| Android / Android TV (inclui 16+) | ✅ | ✅ via BLE Fast Pair / ADB mDNS / MAC aleatorio | ❌ | Exigiria ADB pareado ou app do fabricante |
+| iPhone / iPad | ✅ | ✅ via BLE Continuity / mDNS / MAC aleatorio | ❌ | A Apple não expõe controle, e não há contorno |
 | Impressoras, roteadores, IoT | ✅ | ⚠️ parcial | ❌ | Identificados, não controlados |
 | Qualquer PC com o agente | ✅ | ✅ | ✅ **desligamento real** | Modo aberto (padrao, sem parear) ou HMAC-SHA256 (`--require-pairing`) |
 
@@ -145,6 +145,31 @@ Quando a varredura encontra a porta do agente aberta, o app consulta o endpoint
 UDP nao chegou - por exemplo, atraves da NAT do emulador, que encaminha TCP mas descarta
 broadcast. E a razao de o MAC aparecer (e o Wake-on-LAN ficar disponivel) mesmo sem o
 app poder le-lo pela rede.
+
+### Deteccao de celulares modernos (iOS e Android 16+)
+
+iPhones e Androids recentes foram endurecidos justamente para **nao** serem
+identificados na rede: randomizam o MAC por rede, fecham as portas e quase nao se
+anunciam por Wi-Fi. Um aparelho desses, parado, e quase invisivel - e isso e de
+proposito. O que o app faz e pegar os sinais que esses aparelhos ainda emitem o tempo
+todo, mesmo "parados":
+
+- **BLE Continuity da Apple** - iPhones/iPads transmitem pacotes de AirDrop, Handoff e
+  "Nearby" constantemente, todos com o company ID 0x004C. O primeiro byte de cada pacote
+  diz o tipo; "Nearby Info" e "Handoff" confirmam **iPhone/iPad ativo rodando iOS**, e
+  "Proximity Pairing" / "Magic Switch" separam AirPods e Apple Watch.
+- **Google Fast Pair / Nearby** - os UUIDs de servico BLE equivalentes no Android,
+  denunciam **Android recente**.
+- **MAC aleatorio** - o bit "localmente administrado" ligado e, por si so, assinatura
+  de celular/tablet moderno (iOS 14+ / Android 10+). O app usa isso como pista de
+  categoria e deixa de tentar OUI (que num MAC aleatorio so daria lixo).
+- **Servicos mDNS moveis** - `_rdlink`, `_apple-mobdev2`, `_airdrop` (iOS) e
+  `_adb-tls-pairing` (Android com depuracao sem fio).
+
+**Teto honesto:** um iPhone/Android 16 totalmente idle, com Bluetooth desligado, nao
+tem como ser identificado - nenhum app consegue, por design da Apple e do Google. Os
+sinais acima pegam o caso comum (Bluetooth ligado, que e o normal), e a tela de detalhe
+sempre explica em que evidencia a conclusao se apoiou.
 
 ### 3.1 Fusão de evidências
 

@@ -23,6 +23,7 @@ object OsFingerprinter {
             scoreTtl(e, ballot)
             scoreBluetooth(e, ballot)
             scoreVendor(e, ballot)
+            scoreMacRandomization(e, ballot)
             scoreHostname(e, ballot)
         }
 
@@ -129,6 +130,17 @@ object OsFingerprinter {
         if (has(MdnsServices.COMPANION_LINK)) {
             b.manufacturer("Apple")
             b.os(OsFamily.IOS, 20, "Anuncia _companion-link._tcp (Continuidade da Apple).")
+        }
+
+        if (has(MdnsServices.RDLINK) || has(MdnsServices.APPLE_MOBDEV) || has(MdnsServices.AIRDROP)) {
+            b.manufacturer("Apple")
+            b.os(OsFamily.IOS, 30, "Anuncia servico de sincronizacao movel da Apple (iPhone/iPad).")
+            b.kind(DeviceKind.PHONE, 25)
+        }
+
+        if (has(MdnsServices.ADB_TLS_PAIRING)) {
+            b.os(OsFamily.ANDROID, 35, "Anuncia pareamento ADB sem fio - exclusivo do Android.")
+            b.kind(DeviceKind.PHONE, 20)
         }
 
         if (has(MdnsServices.DEVICE_INFO)) {
@@ -304,6 +316,52 @@ object OsFingerprinter {
             MAJOR_WEARABLE -> b.kind(DeviceKind.WEARABLE, 40)
         }
 
+        // Continuity da Apple: iPhones/iPads transmitem esses pacotes o tempo todo.
+        // O tipo (primeiro byte) separa "aparelho Apple" de "iPhone ativo rodando iOS".
+        e.appleContinuityType?.let { type ->
+            b.manufacturer("Apple")
+            when (AppleContinuity.accessoryHint(type)) {
+                AppleContinuity.AppleAccessory.AUDIO -> {
+                    b.kind(DeviceKind.SPEAKER, 30)
+                    b.note("BLE Continuity: pareamento de proximidade (AirPods/Beats).")
+                }
+
+                AppleContinuity.AppleAccessory.WATCH -> {
+                    b.kind(DeviceKind.WEARABLE, 40)
+                    b.os(OsFamily.TVOS, 10, "BLE Continuity: Magic Switch (Apple Watch).")
+                }
+
+                null ->
+                    if (AppleContinuity.impliesActiveAppleDevice(type)) {
+                        b.os(OsFamily.IOS, 38, "BLE Continuity \"${AppleContinuity.describe(type)}\" - iPhone/iPad ativo.")
+                        b.kind(DeviceKind.PHONE, 30)
+                    } else {
+                        b.os(OsFamily.IOS, 20, "BLE Continuity \"${AppleContinuity.describe(type)}\" (ecossistema Apple).")
+                    }
+            }
+        }
+
+        // UUIDs de servico BLE: Fast Pair / Nearby = Android recente.
+        e.bleServiceUuids.forEach { uuid ->
+            when {
+                BleServiceUuids.isAndroid(uuid) -> {
+                    b.os(OsFamily.ANDROID, 30, "Anuncia Google Fast Pair / Nearby por BLE - Android recente.")
+                    b.kind(DeviceKind.PHONE, 25)
+                }
+
+                BleServiceUuids.isSamsung(uuid) -> {
+                    b.manufacturer("Samsung")
+                    b.os(OsFamily.ANDROID, 22, "Anuncia servico BLE da Samsung (SmartThings).")
+                    b.kind(DeviceKind.PHONE, 15)
+                }
+
+                BleServiceUuids.isMicrosoft(uuid) -> {
+                    b.manufacturer("Microsoft")
+                    b.os(OsFamily.WINDOWS, 18, "Anuncia Swift Pair da Microsoft por BLE.")
+                }
+            }
+        }
+
         when (e.bleCompanyId) {
             null -> Unit
             BluetoothCompanyIds.APPLE -> {
@@ -341,6 +399,8 @@ object OsFingerprinter {
     }
 
     private fun scoreVendor(e: DeviceEvidence, b: Ballot) {
+        // OUI num MAC aleatorio so daria lixo - o prefixo nao pertence a fabricante nenhum.
+        if (MacAddressClassifier.isLocallyAdministered(e.macAddress)) return
         val vendor = OuiVendorTable.lookup(e.macAddress) ?: return
         b.manufacturer(vendor)
         b.note("Prefixo MAC pertence a $vendor.")
@@ -354,6 +414,18 @@ object OsFingerprinter {
             vendor.startsWith("TP-Link") -> b.kind(DeviceKind.ROUTER, 15)
             vendor.startsWith("Hewlett") -> b.kind(DeviceKind.PRINTER, 15)
         }
+    }
+
+    /**
+     * MAC aleatorio e, por si so, assinatura de celular/tablet moderno (iOS 14+ ou
+     * Android 10+). Nao diz qual dos dois - essa separacao vem do BLE/mDNS - mas firma a
+     * categoria "aparelho movel recente", que de outro jeito ficaria em branco.
+     */
+    private fun scoreMacRandomization(e: DeviceEvidence, b: Ballot) {
+        val mac = e.macAddress ?: e.bluetoothAddress ?: return
+        if (!MacAddressClassifier.isLocallyAdministered(mac)) return
+        b.kind(DeviceKind.PHONE, 12)
+        b.note("MAC aleatorio (localmente administrado): celular/tablet moderno protegendo a privacidade.")
     }
 
     private fun scoreHostname(e: DeviceEvidence, b: Ballot) {
