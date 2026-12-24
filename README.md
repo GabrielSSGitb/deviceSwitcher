@@ -309,17 +309,11 @@ máquina para qualquer um que peça — e cada caminho de recusa tem um teste pr
 **Requisitos:** JDK 17+, Android SDK com API 37 (o Gradle baixa o que faltar).
 
 ```bash
-# App
-./gradlew :app:assembleDebug
-./gradlew :app:installDebug      # com um aparelho conectado
-
-# Agente, na máquina que se quer controlar
-./gradlew :agent-desktop:fatJar
-java -jar agent-desktop/build/libs/device-switcher-agent.jar --dry-run
-
-# Testes
-./gradlew test
+./run          # emulador + agente + app, tudo de uma vez
+./gradlew test # os 64 testes
 ```
+
+Detalhes, variações e solução de problemas: **[COMO-RODAR.md](COMO-RODAR.md)**.
 
 ### Rodando no emulador
 

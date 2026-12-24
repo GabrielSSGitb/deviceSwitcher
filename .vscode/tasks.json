@@ -9,9 +9,19 @@
     },
     "tasks": [
         {
+            "label": "Rodar tudo",
+            "type": "shell",
+            "command": "& \"${workspaceFolder}/run.bat\"",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "deviceswitcher"
+            }
+        },
+        {
             "label": "Emulador: iniciar",
             "type": "shell",
-            "command": "& \"${env:SDK_EMULATOR}\" -avd DeviceSwitcher_API37 -gpu angle_indirect -no-boot-anim -netdelay none -netspeed full",
+            "command": "& \"${env:SDK_EMULATOR}\" -avd DeviceSwitcher_API37 -gpu swangle -no-boot-anim -netdelay none -netspeed full",
             "isBackground": true,
             "problemMatcher": [],
             "presentation": {
@@ -76,16 +86,6 @@
                 "panel": "dedicated",
                 "group": "deviceswitcher"
             }
-        },
-        {
-            "label": "Demo completa",
-            "dependsOrder": "sequence",
-            "dependsOn": [
-                "Emulador: iniciar",
-                "App: instalar e abrir",
-                "Agente: rodar (simulacao)"
-            ],
-            "problemMatcher": []
         }
     ]
 }

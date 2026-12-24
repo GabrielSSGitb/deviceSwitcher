@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#
+# Sobe o DeviceSwitcher inteiro: emulador, agente e app.
+#
+#   ./run                  emulador + agente em simulacao + app
+#   ./run --real           o agente desliga de verdade
+#   ./run --sem-emulador   usa o celular conectado por USB
+#   ./run --com-permissoes concede as permissoes por adb
+#
+# A logica fica em scripts/run.ps1: centralizar janela e consultar portas sao
+# coisas que o PowerShell faz nativamente no Windows e o bash nao.
+set -euo pipefail
+
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT="$DIR/scripts/run.ps1"
+
+if command -v cygpath >/dev/null 2>&1; then
+    SCRIPT="$(cygpath -w "$SCRIPT")"
+fi
+
+# Aceita tanto --sem-emulador quanto -SemEmulador.
+PS_ARGS=()
+for arg in "$@"; do
+    case "$arg" in
+        --real) PS_ARGS+=("-Real") ;;
+        --sem-emulador|--sem-emu) PS_ARGS+=("-SemEmulador") ;;
+        --com-permissoes|--com-perm) PS_ARGS+=("-ComPermissoes") ;;
+        --help|-h)
+            sed -n '3,9p' "$0" | sed 's/^# \?//'
+            exit 0
+            ;;
+        *) PS_ARGS+=("$arg") ;;
+    esac
+done
+
+exec powershell -NoProfile -ExecutionPolicy Bypass -File "$SCRIPT" "${PS_ARGS[@]:-}"
