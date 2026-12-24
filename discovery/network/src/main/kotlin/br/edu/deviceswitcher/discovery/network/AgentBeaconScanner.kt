@@ -2,6 +2,7 @@ package br.edu.deviceswitcher.discovery.network
 
 import br.edu.deviceswitcher.core.common.Logger
 import br.edu.deviceswitcher.core.common.NetworkEnvironment
+import br.edu.deviceswitcher.core.common.PermissionChecker
 import br.edu.deviceswitcher.core.model.ControlCapability
 import br.edu.deviceswitcher.core.model.DeviceEvidence
 import br.edu.deviceswitcher.core.model.DeviceSource
@@ -23,33 +24,24 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.Json
 
-/**
- * Procura computadores que rodam o agente companheiro do DeviceSwitcher.
- *
- * Manda um unico datagrama em broadcast e coleta as respostas. Cada resposta e um
- * [AgentBeacon] com **sistema operacional, versao, modelo e MAC exatos** - nada de
- * inferencia. Por isso [DeviceSource.COMPANION_AGENT] tem a maior confianca de todas.
- *
- * E tambem o unico scanner que descobre aparelhos **efetivamente desligaveis**: os
- * outros acham aparelhos que talvez aceitem comando; aqui o aparelho ja declara o que
- * aceita.
- */
 class AgentBeaconScanner(
     private val networkEnvironment: NetworkEnvironment,
+    private val permissionChecker: PermissionChecker,
     private val ioDispatcher: CoroutineDispatcher,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) : DeviceScanner {
-
     override val id: String = SCANNER_ID
     override val displayName: String = "Agentes DeviceSwitcher"
     override val transport: Transport = Transport.WIFI
 
-    override fun availability(): ScannerAvailability =
-        if (networkEnvironment.isOnLocalNetwork()) {
-            ScannerAvailability.Ready
-        } else {
-            ScannerAvailability.HardwareDisabled("Sem rede local ativa.")
+    override fun availability(): ScannerAvailability {
+        val missing = permissionChecker.missingFrom(permissionChecker.localNetworkPermissions())
+        if (missing.isNotEmpty()) return ScannerAvailability.MissingPermission(missing)
+        if (!networkEnvironment.isOnLocalNetwork()) {
+            return ScannerAvailability.HardwareDisabled("Sem rede local ativa.")
         }
+        return ScannerAvailability.Ready
+    }
 
     override fun scan(config: ScanConfig): Flow<DeviceEvidence> = flow {
         val network = networkEnvironment.currentNetwork() ?: return@flow
@@ -62,8 +54,7 @@ class AgentBeaconScanner(
 
         try {
             val probe = AgentProtocol.DISCOVERY_PROBE.toByteArray(Charsets.UTF_8)
-            // Broadcast dirigido primeiro; 255.255.255.255 como rede de seguranca para
-            // roteadores que filtram o primeiro formato.
+
             listOf(broadcastAddress, GLOBAL_BROADCAST).distinct().forEach { address ->
                 repeat(PROBE_ATTEMPTS) {
                     runCatching {

@@ -8,12 +8,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * O app assina e o agente verifica usando esta mesma classe. Se estes testes passarem,
- * os dois lados concordam - e esse acordo e o que impede um comando "desligar" forjado.
- */
 class HmacSignerTest {
-
     private val secret = "4f3c9a1b2d8e7f60a5b4c3d2e1f00918273645ab"
 
     @Test
@@ -67,8 +62,6 @@ class HmacSignerTest {
 
     @Test
     fun `a ordem dos campos faz parte do contrato de assinatura`() {
-        // Se um lado montasse "caminho|metodo|..." em vez de "metodo|caminho|...",
-        // tudo compilaria e nada funcionaria. Este teste congela a ordem.
         val payload = AgentProtocol.signingPayload("POST", "/v1/command", 7L, "n1", "b")
 
         assertEquals("POST|/v1/command|7|n1|b", payload)

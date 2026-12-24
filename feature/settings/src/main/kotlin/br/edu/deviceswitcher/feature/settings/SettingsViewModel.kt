@@ -19,7 +19,6 @@ class SettingsViewModel(
     private val scanSettingsRepository: ScanSettingsRepository,
     private val deviceRepository: DeviceRepository,
 ) : ViewModel() {
-
     val uiState: StateFlow<SettingsUiState> = combine(
         scanSettingsRepository.scanConfig,
         deviceRepository.scannerStatuses,

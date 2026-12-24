@@ -2,14 +2,7 @@ package br.edu.deviceswitcher.core.common
 
 import android.util.Log
 
-/**
- * Log centralizado com uma tag unica.
- *
- * Durante uma varredura dezenas de corrotinas escrevem ao mesmo tempo; uma tag comum
- * deixa `adb logcat -s DeviceSwitcher` legivel.
- */
 object Logger {
-
     private const val TAG = "DeviceSwitcher"
 
     var verbose: Boolean = true

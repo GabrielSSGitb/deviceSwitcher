@@ -1,12 +1,5 @@
 package br.edu.deviceswitcher.core.model
 
-/**
- * Acao que um dispositivo *comprovadamente* aceita.
- *
- * O app nunca oferece um botao sem uma capacidade correspondente: cada capacidade so
- * aparece depois que algum [br.edu.deviceswitcher.core.model.ControlEndpoint] foi
- * confirmado (porta aberta, agente pareado, handshake concluido).
- */
 enum class ControlCapability(val label: String, val destructive: Boolean) {
     POWER_OFF("Desligar", destructive = true),
     REBOOT("Reiniciar", destructive = true),

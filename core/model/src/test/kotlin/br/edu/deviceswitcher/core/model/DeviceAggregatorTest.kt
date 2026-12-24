@@ -8,7 +8,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DeviceAggregatorTest {
-
     private val aggregator = DeviceAggregator()
 
     private fun evidence(
@@ -19,8 +18,6 @@ class DeviceAggregatorTest {
 
     @Test
     fun `evidencias ligadas transitivamente viram um unico dispositivo`() {
-        // A: MAC + IP | B: so o IP | C: so o MAC.
-        // B e C nao compartilham nada entre si, mas ambos casam com A.
         val devices = aggregator.aggregate(
             listOf(
                 evidence(DeviceSource.ARP) { copy(macAddress = "A4:83:E7:11:22:33", ipAddress = "192.168.0.10") },
@@ -165,7 +162,6 @@ class DeviceAggregatorTest {
             listOf(evidence(DeviceSource.ARP) { copy(macAddress = "AA:BB:CC:00:00:05", ipAddress = "192.168.0.5") }),
         ).single()
         val second = aggregator.aggregate(
-            // Mesmo aparelho, IP trocado pelo DHCP.
             listOf(evidence(DeviceSource.ARP) { copy(macAddress = "AA:BB:CC:00:00:05", ipAddress = "192.168.0.99") }),
         ).single()
 

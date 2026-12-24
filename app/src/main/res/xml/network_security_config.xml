@@ -1,21 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!--
-  Desde o Android 9 o trafego em texto claro e bloqueado por padrao. O app precisa de
-  HTTP simples em dois casos, e nenhum dos dois oferece TLS:
-
-    - agente companheiro na porta 48915 (a autenticidade vem do HMAC-SHA256, nao do TLS);
-    - Roku ECP na porta 8060, que so existe em HTTP.
-
-  O ideal seria liberar texto claro apenas para as faixas privadas da RFC 1918. Isso
-  nao e possivel: a configuracao de seguranca de rede do Android aceita nomes de dominio
-  e enderecos IP literais, mas **nao** aceita faixas CIDR. Nao existe como escrever
-  "192.168.0.0/16" aqui, e enumerar 65 mil enderecos nao e alternativa.
-
-  Entao a liberacao e global, e a restricao real acontece no codigo: o app so monta URL
-  a partir de endereco descoberto na propria sub-rede (ver NetworkEnvironment.hostsToSweep)
-  e nunca fala HTTP com a internet. Fica registrado como limitacao da plataforma, nao
-  como descuido.
--->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>

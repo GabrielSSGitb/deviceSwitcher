@@ -2,18 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!--
-      Android 12 (API 31) reorganizou as permissoes de Bluetooth.
-      neverForLocation diz ao sistema que o app nao usa o resultado da varredura para
-      deduzir localizacao - com isso o usuario nao precisa conceder acesso a localizacao.
-    -->
     <uses-permission
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
-    <!-- Caminho legado: ate o Android 11 a varredura BLE exigia localizacao precisa. -->
     <uses-permission
         android:name="android.permission.BLUETOOTH"
         android:maxSdkVersion="30" />

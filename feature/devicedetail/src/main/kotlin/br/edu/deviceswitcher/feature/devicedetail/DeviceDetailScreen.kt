@@ -42,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -53,16 +54,6 @@ import br.edu.deviceswitcher.core.model.ControlCapability
 import br.edu.deviceswitcher.core.model.DiscoveredDevice
 import br.edu.deviceswitcher.core.model.fingerprint.KnownPorts
 
-/**
- * Detalhe de um dispositivo: tudo que se sabe sobre ele e tudo que da para fazer com ele.
- *
- * ## Por que a secao "Como chegamos a essa conclusao" existe
- * Um app que anuncia "Windows 11" sem dizer de onde tirou isso esta pedindo confianca
- * cega. A lista de justificativas vem direto do motor de impressao digital e mostra as
- * evidencias - porta 445 aberta, TTL 128, cabecalho SSDP. O usuario pode julgar se a
- * conclusao faz sentido, e num trabalho academico isso e o que torna o metodo
- * verificavel.
- */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DeviceDetailScreen(
@@ -150,8 +141,6 @@ fun DeviceDetailScreen(
     }
 }
 
-// ------------------------------------------------------------------- secoes
-
 @Composable
 private fun IdentityCard(device: DiscoveredDevice) {
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -233,7 +222,10 @@ private fun ControlCard(
                     val enabled = device.canExecuteNow(capability)
                     if (capability.destructive) {
                         OutlinedButton(onClick = { onCapability(capability) }, enabled = enabled) {
-                            Text(capability.label, color = DestructiveRed)
+                            Text(
+                                text = capability.label,
+                                color = if (enabled) DestructiveRed else Color.Unspecified,
+                            )
                         }
                     } else {
                         FilledTonalButton(
@@ -372,8 +364,6 @@ private fun DeviceGoneMessage(modifier: Modifier = Modifier) {
         }
     }
 }
-
-// ------------------------------------------------------------------ dialogos
 
 @Composable
 private fun ConfirmationDialog(

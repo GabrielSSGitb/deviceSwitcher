@@ -23,28 +23,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-/**
- * Descoberta por Bluetooth classico (BR/EDR), o "inquiry" de sempre.
- *
- * ## Por que manter isto junto com o BLE
- * Sao redes diferentes no mesmo chip. Caixas de som, fones, carros, impressoras e
- * notebooks mais antigos respondem inquiry classico e **nao** emitem advertising BLE.
- * Varrer so BLE perderia essa faixa inteira de aparelhos.
- *
- * O classico tambem entrega algo que o BLE nao entrega de graca: o
- * [BluetoothClass.getMajorDeviceClass], um campo padronizado em que o proprio aparelho
- * declara se e computador, telefone, audio ou vestivel.
- *
- * ## Custo
- * Um inquiry leva cerca de 12 segundos e satura o radio - enquanto roda, a varredura
- * BLE fica mais lenta. Por isso os dois rodam na mesma janela de tempo, uma vez so,
- * em vez de ficarem repetindo.
- */
 class BluetoothClassicScanner(
     private val context: Context,
     private val permissionChecker: PermissionChecker,
 ) : DeviceScanner {
-
     override val id: String = SCANNER_ID
     override val displayName: String = "Bluetooth classico"
     override val transport: Transport = Transport.BLUETOOTH_CLASSIC
@@ -64,7 +46,7 @@ class BluetoothClassicScanner(
         return ScannerAvailability.Ready
     }
 
-    @SuppressLint("MissingPermission") // availability() ja garantiu a permissao
+    @SuppressLint("MissingPermission")
     override fun scan(config: ScanConfig): Flow<DeviceEvidence> = callbackFlow {
         if (!availability().isReady) {
             close()
@@ -112,7 +94,7 @@ class BluetoothClassicScanner(
             addAction(BluetoothDevice.ACTION_FOUND)
             addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED)
         }
-        // RECEIVER_NOT_EXPORTED e obrigatorio a partir do Android 14 (API 34).
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
@@ -120,7 +102,6 @@ class BluetoothClassicScanner(
             context.registerReceiver(receiver, filter)
         }
 
-        // Um inquiry ja em andamento precisa ser cancelado, senao startDiscovery e ignorado.
         if (bluetoothAdapter.isDiscovering) bluetoothAdapter.cancelDiscovery()
         if (!bluetoothAdapter.startDiscovery()) {
             Logger.w(SCANNER_ID, "startDiscovery() recusado pelo sistema.")
@@ -146,11 +127,6 @@ class BluetoothClassicScanner(
 
         private const val RSSI_ABSENT: Short = Short.MIN_VALUE
 
-        /**
-         * O Class of Device empacota a classe maior nos bits 8..12.
-         * `BluetoothClass.getMajorDeviceClass()` ja devolve o campo mascarado, mas ainda
-         * deslocado; o shift traz para os valores 0x01 (computador), 0x02 (telefone)...
-         */
         private const val MAJOR_CLASS_SHIFT = 8
     }
 }

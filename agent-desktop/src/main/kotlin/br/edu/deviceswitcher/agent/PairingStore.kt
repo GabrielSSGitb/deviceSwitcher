@@ -5,25 +5,9 @@ import java.security.SecureRandom
 import java.util.Properties
 import kotlin.math.abs
 
-/**
- * Guarda quais celulares podem mandar comandos para esta maquina.
- *
- * ## Modelo de confianca
- * O codigo de pareamento e impresso **no terminal da propria maquina**. Quem nao esta
- * fisicamente ali, ou logado nela, nao tem como ler. Essa e a prova de autorizacao:
- * nao ha senha a decorar nem conta na nuvem - ter acesso ao computador e o que
- * autoriza.
- *
- * Depois do pareamento, cada celular fica com um segredo de 256 bits proprio. Revogar
- * o acesso de um aparelho nao afeta os outros.
- *
- * O arquivo fica em `~/.deviceswitcher/agent.properties`, com permissao de leitura
- * so para o dono em sistemas POSIX.
- */
 class PairingStore(
     private val file: File = defaultFile(),
 ) {
-
     data class PairedDevice(val deviceId: String, val deviceName: String, val secret: String)
 
     private val properties = Properties()
@@ -57,11 +41,6 @@ class PairingStore(
     fun secretFor(deviceId: String): String? =
         properties.getProperty(DEVICE_PREFIX + deviceId)?.substringAfter('|')
 
-    /**
-     * @return o segredo recem-criado, ou null se o codigo estiver errado ou vencido.
-     *   O codigo e trocado apos cada pareamento bem-sucedido, para nao ficar valido
-     *   indefinidamente numa tela de terminal aberta.
-     */
     fun pair(deviceId: String, deviceName: String, code: String): String? {
         if (isCodeExpired()) {
             rotateCode()
@@ -86,8 +65,6 @@ class PairingStore(
         persist()
     }
 
-    // ------------------------------------------------------------------ interno
-
     private fun isCodeExpired(): Boolean =
         System.currentTimeMillis() - codeIssuedAtMillis > CODE_LIFETIME_MINUTES * MILLIS_PER_MINUTE
 
@@ -111,7 +88,6 @@ class PairingStore(
         }.onFailure { println("Nao foi possivel gravar ${file.path}: ${it.message}") }
     }
 
-    /** Em POSIX, 600. No Windows a ACL padrao do perfil do usuario ja isola o arquivo. */
     private fun restrictPermissions() {
         runCatching {
             file.setReadable(false, false)
@@ -121,10 +97,6 @@ class PairingStore(
         }
     }
 
-    /**
-     * Comparacao em tempo constante: evita que o tempo de resposta revele quantos
-     * digitos do codigo ja estao certos.
-     */
     private fun constantTimeEquals(a: String, b: String): Boolean {
         if (a.length != b.length) return false
         var diff = 0
@@ -133,7 +105,6 @@ class PairingStore(
     }
 
     companion object {
-        /** Depois disso o codigo impresso no terminal deixa de valer e um novo e gerado. */
         const val CODE_LIFETIME_MINUTES = 15L
 
         private const val DEVICE_PREFIX = "device."

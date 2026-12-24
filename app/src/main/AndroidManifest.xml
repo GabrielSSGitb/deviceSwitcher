@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!--
-      As permissoes de rede e Bluetooth sao declaradas nos modulos :discovery:network e
-      :discovery:bluetooth e entram aqui pelo merge de manifestos. Declarar cada uma no
-      modulo que de fato a usa deixa visivel, so de olhar as dependencias, o que o app
-      passa a pedir quando um modulo e adicionado ou removido.
-    -->
-
     <application
         android:name=".app.DeviceSwitcherApplication"
         android:allowBackup="false"

@@ -6,7 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DistanceEstimatorTest {
-
     private val estimator = DistanceEstimator()
 
     @Test
@@ -56,8 +55,6 @@ class DistanceEstimatorTest {
 
     @Test
     fun `filtro de raio aceita dispositivo sem leitura de sinal`() {
-        // Sem RSSI nao da para afirmar que esta fora do raio; filtrar seria esconder
-        // dispositivos reais achados por IP.
         assertTrue(estimator.isWithin(radiusMeters = 5.0, rssiDbm = null))
     }
 

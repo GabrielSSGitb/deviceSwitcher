@@ -5,14 +5,6 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 import java.util.concurrent.TimeUnit
 
-/**
- * O que esta maquina e, descoberto localmente.
- *
- * Esta classe e a razao de o agente valer a pena para a identificacao, nao so para o
- * controle: ela le o sistema operacional, a versao e o modelo **de dentro**, onde a
- * informacao e exata. Nenhuma varredura de rede chega perto disso - a inferencia por
- * portas e TTL acerta a familia do SO e erra a versao com frequencia.
- */
 data class SystemIdentity(
     val hostname: String,
     val os: String,
@@ -28,7 +20,6 @@ data class SystemIdentity(
     val isLinux: Boolean get() = os.contains("linux", ignoreCase = true)
 
     companion object {
-
         fun detect(): SystemIdentity {
             val osName = System.getProperty("os.name") ?: "Desconhecido"
             val osVersion = System.getProperty("os.version") ?: "?"
@@ -37,8 +28,7 @@ data class SystemIdentity(
 
             return SystemIdentity(
                 hostname = hostname(),
-                // "Windows 11" + versao "11 (build 26300)" imprimiria o 11 duas vezes.
-                // A familia fica so no nome; o numero, so na versao.
+
                 os = normalizeOsName(osName),
                 osVersion = friendlyVersion(osName, osVersion),
                 architecture = arch,
@@ -61,11 +51,6 @@ data class SystemIdentity(
             else -> osName
         }
 
-        /**
-         * O Java reporta Windows 11 como "Windows 10" / versao 10.0 - a Microsoft nunca
-         * mexeu no numero interno. A distincao real esta no numero de build: 22000 ou
-         * maior e Windows 11.
-         */
         private fun friendlyVersion(osName: String, osVersion: String): String {
             if (!osName.contains("windows", ignoreCase = true)) return osVersion
 
@@ -77,11 +62,6 @@ data class SystemIdentity(
             return "$family (build $build)"
         }
 
-        /**
-         * Modelo do hardware. Cada sistema guarda isso num lugar diferente, e nenhum
-         * dos comandos e garantido - maquina virtual, container ou firmware incompleto
-         * devolvem vazio. Por isso o retorno e anulavel e o app trata a ausencia.
-         */
         private fun hardwareModel(osName: String): String? = when {
             osName.contains("windows", ignoreCase = true) ->
                 runCommand(
@@ -111,19 +91,6 @@ data class SystemIdentity(
                     .getOrNull()
         }?.trim()?.takeIf { it.isNotBlank() }
 
-        /**
-         * Endereco da interface que o sistema usaria para sair da rede.
-         *
-         * Pegar "o primeiro IPv4 nao-loopback" erra feio em maquina de
-         * desenvolvimento: adaptadores do VirtualBox, WSL, Docker e VPN costumam vir
-         * antes da placa de rede real, e o agente anunciaria um IP de rede virtual que
-         * o celular nunca alcanca.
-         *
-         * O truque do `connect` num socket UDP resolve: UDP nao tem handshake, entao
-         * **nenhum pacote e enviado** - o sistema apenas consulta a tabela de rotas
-         * para escolher o endereco de origem, e e exatamente esse que queremos. A
-         * enumeracao de interfaces fica como plano B para maquinas sem rota padrao.
-         */
         private fun primaryAddress(): Inet4Address? =
             routedAddress() ?: firstNonVirtualAddress()
 
@@ -142,13 +109,6 @@ data class SystemIdentity(
                 .firstOrNull { !it.isLinkLocalAddress }
         }.getOrNull()
 
-        /**
-         * MAC da interface que atende [address].
-         *
-         * E justamente o dado que o app nao consegue descobrir sozinho no Android 10+.
-         * Entregando-o aqui, o Wake-on-LAN passa a funcionar sem o usuario precisar
-         * digitar nada.
-         */
         private fun macOf(address: Inet4Address?): String? = runCatching {
             val nic = address?.let { NetworkInterface.getByInetAddress(it) } ?: return null
             nic.hardwareAddress?.joinToString(":") { "%02X".format(it) }
@@ -169,7 +129,6 @@ data class SystemIdentity(
         private const val COMMAND_TIMEOUT_SECONDS = 5L
         private const val WINDOWS_11_MIN_BUILD = 22_000
 
-        /** Alvo so da consulta de rota: nada e enviado para este endereco. */
         private const val ROUTE_PROBE_HOST = "8.8.8.8"
         private const val ROUTE_PROBE_PORT = 53
     }

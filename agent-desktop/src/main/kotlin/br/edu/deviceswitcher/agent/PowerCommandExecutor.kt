@@ -2,24 +2,7 @@ package br.edu.deviceswitcher.agent
 
 import br.edu.deviceswitcher.core.model.ControlCapability
 
-/**
- * Traduz uma [ControlCapability] no comando nativo de cada sistema.
- *
- * ## Por que nao existe um comando unico
- * Desligar e uma das operacoes menos padronizadas que existem. O Windows usa
- * `shutdown.exe` com sintaxe propria, o Linux usa `systemctl` (ou `shutdown`, em
- * sistemas sem systemd), e o macOS exige passar por AppleScript para nao precisar de
- * sudo. Suspender e bloquear divergem ainda mais.
- *
- * Esta classe e o lugar onde essa bagunca fica contida - o resto do agente e do app
- * so conhece [ControlCapability].
- *
- * ## Modo simulacao
- * Com `--dry-run`, os comandos sao registrados em vez de executados. E o que permite
- * demonstrar o app sem desligar o computador no meio da apresentacao.
- */
 class PowerCommandExecutor(private val dryRun: Boolean) {
-
     data class Outcome(val success: Boolean, val message: String)
 
     fun execute(
@@ -60,11 +43,6 @@ class PowerCommandExecutor(private val dryRun: Boolean) {
         else -> null
     }
 
-    /**
-     * `/t <segundos>` e o aviso previo; o Windows mostra um balao e permite cancelar
-     * com `shutdown /a`. `/f` forca o fechamento de aplicativos que estejam segurando
-     * o desligamento - util quando ha dialogo de "salvar alteracoes" esperando alguem.
-     */
     private fun windowsCommand(
         capability: ControlCapability,
         graceSeconds: Int,
@@ -82,7 +60,6 @@ class PowerCommandExecutor(private val dryRun: Boolean) {
 
         ControlCapability.REBOOT -> listOf("shutdown", "/r", "/t", graceSeconds.toString())
 
-        // rundll32 e o caminho confiavel: "shutdown /h" hiberna, que nao e o mesmo.
         ControlCapability.SLEEP ->
             listOf("rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0")
 
@@ -92,7 +69,6 @@ class PowerCommandExecutor(private val dryRun: Boolean) {
     }
 
     private fun macCommand(capability: ControlCapability): List<String>? = when (capability) {
-        // Via System Events o pedido passa pelo caminho normal do sistema e nao exige sudo.
         ControlCapability.POWER_OFF ->
             listOf("osascript", "-e", "tell application \"System Events\" to shut down")
 
@@ -139,7 +115,6 @@ class PowerCommandExecutor(private val dryRun: Boolean) {
         }
 
     private companion object {
-        /** `shutdown -h` no Linux conta em minutos, nao em segundos. */
         const val SECONDS_PER_MINUTE = 60
     }
 }

@@ -15,23 +15,6 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlinx.serialization.json.Json
 
-/**
- * Servidor HTTP que recebe os comandos do celular.
- *
- * Usa o [HttpServer] do proprio JDK - sem framework, sem dependencia externa. O agente
- * precisa ser um JAR pequeno que o usuario baixa e roda; arrastar Ktor ou Spring para
- * servir tres endpoints seria desproporcional.
- *
- * ## Camadas de verificacao, nesta ordem
- * 1. **Origem**: so aceita conexao vinda de IP privado. Se o roteador expuser a porta
- *    para a internet por engano, o agente ainda recusa.
- * 2. **Pareamento**: o `X-DSW-Device-Id` precisa ter segredo registrado.
- * 3. **Assinatura**: HMAC-SHA256 sobre metodo, caminho, timestamp, nonce e corpo.
- * 4. **Janela de tempo**: timestamp fora de
- *    [AgentProtocol.TIMESTAMP_TOLERANCE_SECONDS] e rejeitado.
- * 5. **Nonce**: cada nonce vale uma vez. Mesmo dentro da janela, um comando capturado
- *    nao pode ser reenviado.
- */
 class AgentServer(
     private val identity: SystemIdentity,
     private val store: PairingStore,
@@ -39,13 +22,8 @@ class AgentServer(
     private val commandPort: Int,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-
     private var server: HttpServer? = null
 
-    /**
-     * Nonces ja usados. Um set sincronizado basta: o volume e de poucos comandos por
-     * sessao, e a limpeza acontece por tamanho para a memoria nao crescer sem limite.
-     */
     private val usedNonces = Collections.synchronizedSet(LinkedHashSet<String>())
 
     fun start() {
@@ -70,8 +48,6 @@ class AgentServer(
         server?.stop(0)
         server = null
     }
-
-    // ----------------------------------------------------------------- rotas
 
     private fun handleStatus(exchange: HttpExchange) {
         respond(
@@ -193,8 +169,6 @@ class AgentServer(
         )
     }
 
-    // ---------------------------------------------------------------- auxiliar
-
     private fun handle(exchange: HttpExchange, block: () -> Unit) {
         try {
             if (!isLocalNetwork(exchange)) {
@@ -211,12 +185,6 @@ class AgentServer(
         }
     }
 
-    /**
-     * Aceita apenas as faixas privadas da RFC 1918, o link-local e o loopback.
-     *
-     * E uma defesa em profundidade: mesmo que alguem exponha a porta 48915 na internet
-     * por engano de configuracao do roteador, o agente nao atende.
-     */
     private fun isLocalNetwork(exchange: HttpExchange): Boolean {
         val address = exchange.remoteAddress.address
         return address.isLoopbackAddress ||

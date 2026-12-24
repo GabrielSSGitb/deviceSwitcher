@@ -12,27 +12,10 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/**
- * Controla aparelhos Roku pelo ECP (External Control Protocol).
- *
- * ## O protocolo mais simples que existe aqui
- * Um POST HTTP sem corpo e sem autenticacao:
- * `POST http://<ip>:8060/keypress/PowerOff`. E isso. O Roku aceita de qualquer um na
- * mesma rede, por design - a Roku assume que estar na LAN ja e autorizacao suficiente.
- *
- * Por isso este e o unico controlador com `requiresPairing = false`, e tambem o motivo
- * de ele aparecer bem no topo da ordem de preferencia: quando ha um Roku, funciona.
- *
- * ## Detalhe de comportamento
- * `PowerOff` manda o aparelho para standby, nao corta a energia. Streaming sticks nao
- * tem desligamento real - a tomada continua alimentando. E o maximo que o protocolo faz,
- * e a UI diz isso na confirmacao.
- */
 class RokuEcpController(
     private val ioDispatcher: CoroutineDispatcher,
     private val client: OkHttpClient = defaultClient(),
 ) : DeviceController {
-
     override val id: String = CONTROLLER_ID
     override val displayName: String = "Roku ECP"
 

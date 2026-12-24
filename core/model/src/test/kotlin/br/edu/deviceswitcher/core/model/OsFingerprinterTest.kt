@@ -7,12 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * O motor de impressao digital e puro, entao da para testar cenarios de rede reais sem
- * emulador, sem Wi-Fi e sem Bluetooth. Cada teste abaixo descreve um aparelho concreto.
- */
 class OsFingerprinterTest {
-
     private fun evidence(
         source: DeviceSource,
         transport: Transport = Transport.WIFI,
@@ -70,7 +65,6 @@ class OsFingerprinterTest {
 
     @Test
     fun `TV Samsung com AirPlay 2 nao e confundida com aparelho Apple`() {
-        // Caso real: a TV responde AirPlay (pista de Apple) mas e Tizen.
         val identity = OsFingerprinter.identify(
             listOf(
                 evidence(DeviceSource.MDNS) {
@@ -141,7 +135,6 @@ class OsFingerprinterTest {
     fun `agente companheiro tem precedencia absoluta sobre qualquer deducao`() {
         val identity = OsFingerprinter.identify(
             listOf(
-                // Evidencia enganosa: portas de Linux.
                 evidence(DeviceSource.PORT_SCAN) { copy(openPorts = setOf(KnownPorts.SSH)) },
                 evidence(DeviceSource.COMPANION_AGENT) {
                     copy(

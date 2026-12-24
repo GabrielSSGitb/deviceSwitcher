@@ -6,29 +6,27 @@ import br.edu.deviceswitcher.core.model.ControlEndpoint
 import br.edu.deviceswitcher.core.model.ControlResult
 import br.edu.deviceswitcher.core.model.DiscoveredDevice
 
-/**
- * Escolhe qual [DeviceController] usar e executa o comando.
- *
- * Um aparelho pode ter varios caminhos para a mesma acao: uma TV LG com o agente
- * instalado num PC conectado via HDMI-CEC teria agente e webOS disputando o
- * "desligar". A ordem de preferencia e: endpoint que **ja esta pareado** primeiro,
- * depois o de controlador mais confiavel.
- */
 class ControllerRegistry(controllers: List<DeviceController>) {
-
     private val byId: Map<String, DeviceController> = controllers.associateBy { it.id }
 
     val all: List<DeviceController> = controllers
 
     fun controllerFor(endpoint: ControlEndpoint): DeviceController? = byId[endpoint.controllerId]
 
-    /**
-     * Capacidades que o app realmente consegue executar neste aparelho - o cruzamento
-     * entre o que os endpoints anunciam e os controladores que estao registrados.
-     *
-     * Sem este cruzamento a UI mostraria um botao "Desligar" para uma TV cujo protocolo
-     * o app nao implementa.
-     */
+    suspend fun withPairingState(device: DiscoveredDevice): DiscoveredDevice {
+        if (device.endpoints.none { it.requiresPairing }) return device
+
+        val resolved = device.endpoints.map { endpoint ->
+            val controller = byId[endpoint.controllerId]
+            if (!endpoint.requiresPairing || controller == null) {
+                endpoint
+            } else {
+                endpoint.copy(requiresPairing = !controller.isPaired(endpoint))
+            }
+        }
+        return device.copy(endpoints = resolved)
+    }
+
     fun supportedCapabilities(device: DiscoveredDevice): Set<ControlCapability> =
         device.endpoints
             .filter { byId.containsKey(it.controllerId) }
@@ -70,7 +68,6 @@ class ControllerRegistry(controllers: List<DeviceController>) {
     }
 
     private companion object {
-        /** Mais exato e mais direto primeiro. */
         val PREFERENCE = listOf("companion-agent", "roku-ecp", "webos-ssap", "samsung-tizen", "wake-on-lan")
     }
 }

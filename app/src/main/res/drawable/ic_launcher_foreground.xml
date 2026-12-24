@@ -5,7 +5,6 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Aneis de radar com um ponto fora do centro: a metafora do app. -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="2.5"

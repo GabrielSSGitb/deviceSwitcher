@@ -9,28 +9,10 @@ import br.edu.deviceswitcher.core.model.ProximityBand
 import br.edu.deviceswitcher.core.model.SignalReading
 import br.edu.deviceswitcher.core.model.Transport
 
-/**
- * Funde evidencias soltas em dispositivos unicos.
- *
- * ## O problema que isto resolve
- * Um notebook Windows ligado no Wi-Fi e com Bluetooth ativo gera, numa varredura, algo
- * como cinco observacoes independentes: mDNS (_smb._tcp), SSDP (Microsoft-Windows/10.0),
- * resposta ICMP com TTL 128, entrada na tabela ARP e um advertising BLE. Sem fusao, a
- * lista mostraria cinco "dispositivos".
- *
- * ## Como funde
- * Cada evidencia carrega ate quatro identificadores (MAC, endereco Bluetooth, IP,
- * hostname). Duas evidencias pertencem ao mesmo aparelho se compartilham qualquer um
- * deles. Isso e exatamente o problema de componentes conexos, resolvido aqui com
- * union-find - necessario porque a relacao e transitiva: a evidencia A tem MAC+IP, a B
- * tem so o IP, a C tem so o MAC; as tres sao o mesmo aparelho mesmo que B e C nao
- * compartilhem nada entre si.
- */
 class DeviceAggregator(
     private val distanceEstimator: DistanceEstimator = DistanceEstimator(),
     private val endpointResolver: ControlEndpointResolver = ControlEndpointResolver(),
 ) {
-
     fun aggregate(evidence: List<DeviceEvidence>): List<DiscoveredDevice> {
         if (evidence.isEmpty()) return emptyList()
 
@@ -43,15 +25,13 @@ class DeviceAggregator(
             )
     }
 
-    // ------------------------------------------------------------ union-find
-
     private fun groupByIdentity(evidence: List<DeviceEvidence>): List<List<DeviceEvidence>> {
         val parent = IntArray(evidence.size) { it }
 
         fun find(node: Int): Int {
             var root = node
             while (parent[root] != root) {
-                parent[root] = parent[parent[root]] // compressao de caminho
+                parent[root] = parent[parent[root]]
                 root = parent[root]
             }
             return root
@@ -63,7 +43,6 @@ class DeviceAggregator(
             if (rootA != rootB) parent[rootB] = rootA
         }
 
-        // Para cada identificador, liga todas as evidencias que o mencionam.
         val byToken = mutableMapOf<String, Int>()
         evidence.forEachIndexed { index, e ->
             identityTokens(e).forEach { token ->
@@ -86,11 +65,8 @@ class DeviceAggregator(
         if (isEmpty()) add(e.correlationKey)
     }
 
-    /** "Sala-TV.local." e "sala-tv" devem casar. */
     private fun normalizeHost(host: String): String =
         host.lowercase().removeSuffix(".").removeSuffix(".local")
-
-    // ------------------------------------------------------- montagem final
 
     private fun buildDevice(group: List<DeviceEvidence>): DiscoveredDevice {
         val identity = OsFingerprinter.identify(group)
@@ -125,10 +101,6 @@ class DeviceAggregator(
         )
     }
 
-    /**
-     * O id precisa sobreviver entre varreduras para a UI nao piscar a lista inteira.
-     * MAC e o mais estavel; IP muda com DHCP; o fallback so entra quando nada mais existe.
-     */
     private fun stableIdFor(
         mac: String?,
         bluetooth: String?,
@@ -147,7 +119,6 @@ class DeviceAggregator(
         manufacturer: String?,
         ip: String?,
     ): String {
-        // Nome amigavel publicado pelo proprio aparelho e sempre a melhor opcao.
         group.firstNotNullOfOrNull { it.txtRecords["fn"]?.takeIf(String::isNotBlank) }
             ?.let { return it }
         group.firstNotNullOfOrNull { it.hostname?.takeIf(String::isNotBlank) }
@@ -159,10 +130,6 @@ class DeviceAggregator(
         return ip ?: "Dispositivo desconhecido"
     }
 
-    /**
-     * Prefere a leitura de radio mais forte do grupo: o mesmo aparelho pode ter sido
-     * visto tres vezes com RSSI diferente, e a mais forte e a menos atenuada.
-     */
     private fun signalFor(group: List<DeviceEvidence>, hasIp: Boolean): SignalReading {
         val best = group
             .filter { it.rssiDbm != null && it.rssiDbm != DistanceEstimator.RSSI_UNAVAILABLE }
@@ -181,15 +148,7 @@ class DeviceAggregator(
     }
 }
 
-/**
- * Traduz "o que foi encontrado" em "o que da para fazer".
- *
- * Separado do agregador porque a politica de capacidades muda com frequencia (um
- * protocolo novo, uma TV que passou a aceitar outro comando) enquanto a fusao de
- * evidencias e estavel.
- */
 class ControlEndpointResolver {
-
     fun resolve(
         ipAddress: String?,
         macAddress: String?,
@@ -199,7 +158,6 @@ class ControlEndpointResolver {
     ): List<ControlEndpoint> = buildList {
         val host = ipAddress
 
-        // 1. Agente companheiro: o unico caminho real para desligar um desktop.
         if (agentEvidence != null && host != null) {
             add(
                 ControlEndpoint(
@@ -234,7 +192,6 @@ class ControlEndpointResolver {
             )
         }
 
-        // 2. Roku ECP: HTTP simples, sem autenticacao, sem pareamento.
         if (host != null && KnownPorts.ROKU_ECP in openPorts) {
             add(
                 ControlEndpoint(
@@ -252,7 +209,6 @@ class ControlEndpointResolver {
             )
         }
 
-        // 3. LG webOS: WebSocket SSAP, exige pareamento com confirmacao na TV.
         if (host != null && KnownPorts.WEBOS_SSAP in openPorts) {
             add(
                 ControlEndpoint(
@@ -270,7 +226,6 @@ class ControlEndpointResolver {
             )
         }
 
-        // 4. Samsung Tizen: WebSocket, exige autorizacao na primeira conexao.
         val samsungPort = listOf(KnownPorts.SAMSUNG_WSS, KnownPorts.SAMSUNG_WS)
             .firstOrNull { it in openPorts }
         if (host != null && samsungPort != null) {
@@ -291,13 +246,11 @@ class ControlEndpointResolver {
             )
         }
 
-        // 5. Wake-on-LAN: so precisa do MAC, e so liga - nunca desliga.
         if (macAddress != null && identity.kind != br.edu.deviceswitcher.core.model.DeviceKind.PHONE) {
             add(
                 ControlEndpoint(
                     controllerId = CONTROLLER_WOL,
-                    // O pacote magico viaja em broadcast e e enderecado pelo MAC: a
-                    // maquina esta desligada e nao tem IP para receber nada.
+
                     host = macAddress,
                     port = WOL_PORT,
                     capabilities = setOf(ControlCapability.WAKE_ON_LAN),

@@ -21,30 +21,11 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.currentCoroutineContext
 
-/**
- * Descoberta por SSDP (Simple Service Discovery Protocol), a camada de descoberta do UPnP.
- *
- * ## O que o SSDP entrega que o mDNS nao entrega
- * Smart TVs, consoles, roteadores e PCs com Windows respondem SSDP, e a resposta traz o
- * cabecalho `SERVER:` - uma string livre onde o fabricante costuma escrever o sistema e
- * a versao, literalmente:
- *
- * ```
- * SERVER: Linux/4.1 UPnP/1.0 Roku/12.5.0
- * SERVER: Microsoft-Windows/10.0 UPnP/1.0 UPnP-Device-Host/1.0
- * ```
- *
- * ## Mecanica
- * Manda um M-SEARCH em multicast para 239.255.255.250:1900 e escuta as respostas
- * unicast que voltam para a porta efemera do socket. O envio e repetido
- * [SEARCH_ATTEMPTS] vezes porque UDP multicast se perde com facilidade em Wi-Fi.
- */
 class SsdpScanner(
     private val networkEnvironment: NetworkEnvironment,
     private val permissionChecker: PermissionChecker,
     private val ioDispatcher: CoroutineDispatcher,
 ) : DeviceScanner {
-
     override val id: String = SCANNER_ID
     override val displayName: String = "SSDP / UPnP"
     override val transport: Transport = Transport.WIFI
@@ -94,7 +75,6 @@ class SsdpScanner(
                 val response = String(packet.data, 0, packet.length, Charsets.UTF_8)
                 val headers = parseHeaders(response)
 
-                // Um mesmo aparelho responde uma vez por search target; interessa a primeira.
                 val fingerprint = host + "|" + headers["server"].orEmpty()
                 if (!alreadySeen.add(fingerprint)) continue
 
@@ -116,11 +96,6 @@ class SsdpScanner(
         }
     }.flowOn(ioDispatcher)
 
-    /**
-     * MX e o tempo maximo, em segundos, que o aparelho pode esperar antes de responder.
-     * Ele existe para espalhar as respostas e evitar tempestade de broadcast; um valor
-     * pequeno deixa a varredura rapida sem atropelar a rede.
-     */
     private fun buildMSearch(searchTarget: String): String = buildString {
         append("M-SEARCH * HTTP/1.1\r\n")
         append("HOST: ").append(SSDP_ADDRESS).append(':').append(SSDP_PORT).append("\r\n")
@@ -133,7 +108,7 @@ class SsdpScanner(
 
     private fun parseHeaders(response: String): Map<String, String> =
         response.lineSequence()
-            .drop(1) // a primeira linha e "HTTP/1.1 200 OK"
+            .drop(1)
             .mapNotNull { line ->
                 val separator = line.indexOf(':')
                 if (separator <= 0) return@mapNotNull null
@@ -153,10 +128,6 @@ class SsdpScanner(
         private const val SOCKET_TIMEOUT_MILLIS = 800
         private const val RECEIVE_BUFFER_BYTES = 4096
 
-        /**
-         * `ssdp:all` traz tudo, mas alguns aparelhos so respondem a um alvo especifico -
-         * dai os alvos extras para roteador e renderizador de midia.
-         */
         private val SEARCH_TARGETS = listOf(
             "ssdp:all",
             "upnp:rootdevice",

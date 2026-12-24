@@ -12,17 +12,9 @@ import br.edu.deviceswitcher.discovery.api.ScanConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/**
- * Le e grava as preferencias de varredura.
- *
- * O [ScanConfig] montado aqui e o mesmo objeto que chega a cada scanner, entao mexer
- * no raio ou no tempo na tela de ajustes muda o comportamento de verdade - nao existe
- * constante escondida dentro de scanner nenhum.
- */
 class ScanSettingsRepository(
     private val dataStore: DataStore<Preferences>,
 ) {
-
     val scanConfig: Flow<ScanConfig> = dataStore.data.map { preferences ->
         ScanConfig(
             durationMillis = preferences[DURATION] ?: ScanConfig.DEFAULT_DURATION_MILLIS,

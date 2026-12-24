@@ -17,21 +17,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * ViewModel da tela de radar.
- *
- * Combina tres fontes do repositorio (dispositivos, estado da varredura, situacao dos
- * scanners) com o estado local de UI (filtro, busca, mensagem) num unico
- * [RadarUiState].
- *
- * Nao conhece Android: as dependencias chegam pelo construtor, e [factory] cuida da
- * amarracao. Isso mantem o ViewModel testavel com um repositorio falso.
- */
 class RadarViewModel(
     private val deviceRepository: DeviceRepository,
     private val scanSettingsRepository: ScanSettingsRepository,
 ) : ViewModel() {
-
     private val localState = MutableStateFlow(LocalState())
     private var scanJob: Job? = null
 
@@ -51,8 +40,7 @@ class RadarViewModel(
         )
     }.stateIn(
         scope = viewModelScope,
-        // 5 s de carencia: uma rotacao de tela nao deve descartar o estado nem
-        // reiniciar a varredura.
+
         started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
         initialValue = RadarUiState(),
     )

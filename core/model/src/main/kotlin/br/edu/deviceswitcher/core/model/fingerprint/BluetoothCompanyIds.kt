@@ -1,12 +1,6 @@
 package br.edu.deviceswitcher.core.model.fingerprint
 
-/**
- * Company Identifiers do Bluetooth SIG que aparecem nos dados de fabricante de um
- * advertising BLE. E a pista mais barata de plataforma que o BLE oferece: um pacote com
- * company ID 0x004C quase sempre vem de um aparelho Apple.
- */
 object BluetoothCompanyIds {
-
     const val APPLE = 0x004C
     const val MICROSOFT = 0x0006
     const val SAMSUNG = 0x0075

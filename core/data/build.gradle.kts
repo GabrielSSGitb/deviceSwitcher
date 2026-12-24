@@ -20,13 +20,9 @@ android {
 
     testOptions {
         unitTests {
-            // android.util.Log nao existe na JVM; sem isso qualquer chamada de log
-            // dentro do codigo testado lanca "Stub!" e derruba o teste por um motivo
-            // que nada tem a ver com o comportamento sob teste.
             isReturnDefaultValues = true
         }
     }
-
 }
 
 kotlin {

@@ -24,32 +24,6 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
-/**
- * Controla Smart TVs Samsung (Tizen) pela API de controle remoto embarcada.
- *
- * ## Fluxo
- * Abre um WebSocket em `/api/v2/channels/samsung.remote.control?name=<nome em Base64>`
- * e envia teclas no formato `KEY_POWER`, `KEY_VOLUP`, etc.
- *
- * Na primeira conexao a TV mostra "Permitir que este aparelho controle a TV?" e so
- * responde apos o dono aceitar. Aceito, ela devolve um **token** no primeiro quadro, e
- * esse token precisa acompanhar as conexoes seguintes - do contrario a TV pergunta de
- * novo toda vez.
- *
- * ## Porta 8001 contra 8002
- * Modelos de 2016 a 2019 usam 8001 em texto claro. De 2020 em diante a Samsung passou
- * a exigir 8002 com TLS - e o certificado e autoassinado, o que faz o OkHttp recusar a
- * conexao com a configuracao padrao.
- *
- * O app **nao** desliga a verificacao de certificado para contornar isso: aceitar
- * qualquer certificado abriria o app inteiro a interceptacao, e nao e aceitavel trocar
- * a seguranca de todo o trafego pela conveniencia de desligar uma TV. Quando so a 8002
- * estiver disponivel, o controlador reporta a limitacao em vez de burlar o TLS.
- *
- * ## KEY_POWER alterna, nao desliga
- * Na TV ligada, `KEY_POWER` desliga. Na TV em standby, liga. Nao existe comando
- * separado de "desligar" nesta API.
- */
 class SamsungTizenController(
     private val secretStore: PairingSecretStore,
     private val deviceName: String,
@@ -57,7 +31,6 @@ class SamsungTizenController(
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val client: OkHttpClient = defaultClient(),
 ) : DeviceController {
-
     override val id: String = CONTROLLER_ID
     override val displayName: String = "Samsung Tizen"
 
@@ -167,7 +140,6 @@ class SamsungTizenController(
             },
         )
 
-        // A TV manda um quadro "ms.channel.connect" assim que aceita; dentro dele vem o token.
         val handshake = messages.poll(HANDSHAKE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         if (handshake == null) {
             val reason = failures.poll() ?: "a TV nao respondeu ao handshake"

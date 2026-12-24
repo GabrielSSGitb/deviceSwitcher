@@ -29,13 +29,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.edu.deviceswitcher.discovery.api.ScanConfig
 
-/**
- * Ajustes da varredura.
- *
- * Cada controle traz, embaixo, a explicacao do que ele troca por que - "mais alcance
- * custa mais tempo", "sondar portas identifica melhor mas e mais barulhento na rede".
- * Sem isso, mexer nos valores vira tentativa e erro.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(

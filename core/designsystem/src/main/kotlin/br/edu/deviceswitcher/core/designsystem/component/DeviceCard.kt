@@ -27,18 +27,6 @@ import br.edu.deviceswitcher.core.designsystem.theme.PairingAmber
 import br.edu.deviceswitcher.core.model.DiscoveredDevice
 import br.edu.deviceswitcher.core.model.ProximityBand
 
-/**
- * Cartao de um dispositivo na lista.
- *
- * ## O que o cartao precisa responder de relance
- * 1. **O que e isto?** - icone + nome + "Windows 11 - Dell OptiPlex"
- * 2. **Onde esta?** - faixa de proximidade, em metros quando houver medida
- * 3. **Da para controlar?** - o ponto colorido a direita
- *
- * O selo de confianca aparece **apenas** quando a identificacao e fraca. Mostrar
- * "92% de certeza" em tudo transformaria a informacao em ruido; mostrar "pode estar
- * errado" so quando esta mesmo incerto preserva o significado do aviso.
- */
 @Composable
 fun DeviceCard(
     device: DiscoveredDevice,
@@ -131,7 +119,6 @@ private fun proximityLabel(device: DiscoveredDevice): String {
     }
 }
 
-/** Abaixo de 10 m uma casa decimal ajuda; acima disso o erro do RSSI torna isso teatro. */
 private fun formatMeters(meters: Double): String =
     if (meters < 10.0) String.format("%.1f m", meters) else "${meters.toInt()} m"
 

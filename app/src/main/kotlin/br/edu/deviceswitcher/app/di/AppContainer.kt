@@ -33,24 +33,7 @@ import br.edu.deviceswitcher.discovery.network.SubnetSweepScanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 
-/**
- * Composition root: o unico lugar do app onde objetos concretos sao criados e ligados.
- *
- * ## Por que injecao manual e nao Hilt
- * O grafo deste app e pequeno e tem um unico escopo - tudo vive enquanto o processo
- * vive. Hilt traria processamento de anotacoes, tempo de build maior e uma camada de
- * geracao de codigo para resolver um problema que cinco `by lazy` ja resolvem.
- *
- * O que importa para a arquitetura e que **nenhuma tela constroi as proprias
- * dependencias**: ViewModels recebem interfaces pelo construtor, e trocar
- * [DefaultDeviceRepository] por uma implementacao falsa e questao de mudar uma linha
- * aqui. Esse e o ganho que Hilt traria; o resto seria cerimonia.
- *
- * `by lazy` garante criacao unica e sob demanda: quem nunca abrir a tela de ajustes
- * nunca instancia [ScanSettingsRepository].
- */
 class AppContainer(private val context: Context) {
-
     private val applicationScope = CoroutineScope(SupervisorJob())
 
     val dispatchers = AppDispatchers()
@@ -74,14 +57,6 @@ class AppContainer(private val context: Context) {
         DataStoreDeviceOverridesStore(dataStore)
     }
 
-    /**
-     * Identificador deste celular perante os agentes.
-     *
-     * ANDROID_ID e estavel por instalacao e por aparelho, e nao exige permissao. O
-     * agente usa esse valor para saber qual celular ja foi pareado - sem ele, cada
-     * reinstalacao pediria pareamento de novo, e o agente nao teria como revogar o
-     * acesso de um aparelho especifico.
-     */
     private val deviceId: String by lazy {
         @Suppress("HardwareIds")
         Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
@@ -90,14 +65,9 @@ class AppContainer(private val context: Context) {
 
     private val deviceName: String by lazy { "${Build.MANUFACTURER} ${Build.MODEL}" }
 
-    /**
-     * Ordem importa pouco para o resultado, mas muito para a leitura: do mais exato
-     * ([AgentBeaconScanner], que recebe o SO de bandeja) ao mais generico
-     * ([SubnetSweepScanner], que so sabe que ha algo naquele IP).
-     */
     private val scanners: List<DeviceScanner> by lazy {
         listOf(
-            AgentBeaconScanner(networkEnvironment, dispatchers.io),
+            AgentBeaconScanner(networkEnvironment, permissionChecker, dispatchers.io),
             MdnsScanner(context, networkEnvironment, permissionChecker),
             SsdpScanner(networkEnvironment, permissionChecker, dispatchers.io),
             SubnetSweepScanner(networkEnvironment, permissionChecker, dispatchers.io),

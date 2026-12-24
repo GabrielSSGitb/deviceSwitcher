@@ -7,25 +7,6 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import kotlinx.serialization.json.Json
 
-/**
- * Responde ao broadcast de descoberta do app.
- *
- * O app manda um datagrama UDP com [AgentProtocol.DISCOVERY_PROBE] para o broadcast da
- * rede; esta classe responde com um [AgentBeacon] contendo sistema operacional, versao,
- * modelo e MAC exatos.
- *
- * ## Por que UDP broadcast e nao mDNS
- * mDNS seria mais "padrao", mas exigiria uma biblioteca inteira (jmDNS) no agente, que
- * se quer o menor possivel. Broadcast resolve o mesmo problema em trinta linhas usando
- * so a biblioteca padrao. O preco e nao funcionar entre sub-redes - e o app tambem nao
- * varre fora da propria sub-rede, entao nao se perde nada.
- *
- * ## O que o beacon revela
- * Nome da maquina, sistema, modelo e MAC. Qualquer um na mesma rede recebe isso ao
- * mandar o probe. E informacao semelhante a que um PC com Windows ja publica por SSDP
- * e NetBIOS. Nenhum segredo sai daqui: o beacon nao leva token, e [alreadyPaired]
- * apenas informa se **algum** celular ja foi pareado, sem dizer qual.
- */
 class DiscoveryResponder(
     private val identity: SystemIdentity,
     private val store: PairingStore,
@@ -33,7 +14,6 @@ class DiscoveryResponder(
     private val discoveryPort: Int,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
-
     @Volatile
     private var running = false
     private var socket: DatagramSocket? = null
@@ -92,15 +72,11 @@ class DiscoveryResponder(
         alreadyPaired = store.pairedDevices().isNotEmpty(),
     )
 
-    /**
-     * Declara so o que este sistema realmente faz. Anunciar uma capacidade que depois
-     * falha e pior do que nao anunciar: o app mostraria um botao que nao funciona.
-     */
     private fun supportedCapabilities(): List<ControlCapability> = buildList {
         add(ControlCapability.POWER_OFF)
         add(ControlCapability.REBOOT)
         add(ControlCapability.SLEEP)
-        // No macOS "bloquear" so apaga a tela; no Windows e Linux bloqueia a sessao.
+
         if (!identity.isMac) add(ControlCapability.LOCK)
     }
 

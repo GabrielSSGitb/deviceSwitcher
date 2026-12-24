@@ -1,0 +1,91 @@
+{
+    "version": "2.0.0",
+    "options": {
+        "env": {
+            "ANDROID_HOME": "${env:LOCALAPPDATA}\\Android\\Sdk",
+            "SDK_EMULATOR": "${env:LOCALAPPDATA}\\Android\\Sdk\\emulator\\emulator.exe",
+            "ADB": "${env:LOCALAPPDATA}\\Android\\Sdk\\platform-tools\\adb.exe"
+        }
+    },
+    "tasks": [
+        {
+            "label": "Emulador: iniciar",
+            "type": "shell",
+            "command": "& \"${env:SDK_EMULATOR}\" -avd DeviceSwitcher_API37 -gpu angle_indirect -no-boot-anim -netdelay none -netspeed full",
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "deviceswitcher"
+            }
+        },
+        {
+            "label": "App: instalar e abrir",
+            "type": "shell",
+            "command": "./gradlew :app:installDebug; if ($?) { & \"${env:ADB}\" shell monkey -p br.edu.deviceswitcher.debug -c android.intent.category.LAUNCHER 1 }",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "deviceswitcher"
+            }
+        },
+        {
+            "label": "Agente: rodar (simulacao)",
+            "type": "shell",
+            "command": "java -jar agent-desktop/build/libs/device-switcher-agent.jar --dry-run",
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "deviceswitcher"
+            }
+        },
+        {
+            "label": "Agente: compilar",
+            "type": "shell",
+            "command": "./gradlew :agent-desktop:fatJar",
+            "problemMatcher": []
+        },
+        {
+            "label": "Testes",
+            "type": "shell",
+            "command": "./gradlew test",
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Build completo",
+            "type": "shell",
+            "command": "./gradlew build -x lint",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "Logcat do app",
+            "type": "shell",
+            "command": "& \"${env:ADB}\" logcat -s DeviceSwitcher",
+            "isBackground": true,
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "deviceswitcher"
+            }
+        },
+        {
+            "label": "Demo completa",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "Emulador: iniciar",
+                "App: instalar e abrir",
+                "Agente: rodar (simulacao)"
+            ],
+            "problemMatcher": []
+        }
+    ]
+}

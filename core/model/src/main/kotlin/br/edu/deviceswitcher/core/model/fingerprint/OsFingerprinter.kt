@@ -6,30 +6,12 @@ import br.edu.deviceswitcher.core.model.DeviceKind
 import br.edu.deviceswitcher.core.model.DeviceSource
 import br.edu.deviceswitcher.core.model.OsFamily
 
-/**
- * Deduz sistema operacional, categoria e modelo a partir de um conjunto de evidencias.
- *
- * ## Como funciona
- * Cada pista soma pontos para uma [OsFamily] e para um [DeviceKind]. Quem termina com
- * mais pontos vence, e a confianca e a razao entre o vencedor e o total distribuido.
- * Isso e deliberadamente simples: um classificador por votacao, nao um modelo estatistico.
- *
- * ## Por que votacao e nao uma arvore de if/else
- * Pistas se contradizem na vida real. Uma Smart TV Samsung moderna responde AirPlay
- * (pista de Apple), expoe a porta 8001 (Tizen) e tem OUI da Samsung. Uma arvore daria a
- * resposta da primeira condicao que casasse; a votacao deixa o peso decidir.
- *
- * A funcao e **pura** - sem Android, sem rede, sem relogio. Todos os casos interessantes
- * sao testaveis em JVM pura (ver `OsFingerprinterTest`).
- */
 object OsFingerprinter {
-
     private const val RATIONALE_LIMIT = 8
 
     fun identify(evidence: List<DeviceEvidence>): DeviceIdentity {
         if (evidence.isEmpty()) return DeviceIdentity()
 
-        // O agente companheiro e a unica fonte que *sabe*, em vez de deduzir.
         evidence.firstOrNull { it.source == DeviceSource.COMPANION_AGENT && it.reportedOs != null }
             ?.let { return fromAgent(it) }
 
@@ -80,8 +62,6 @@ object OsFingerprinter {
         )
     }
 
-    // ------------------------------------------------------------------ mDNS
-
     private fun scoreMdns(e: DeviceEvidence, b: Ballot) {
         if (e.serviceTypes.isEmpty()) return
         val services = e.serviceTypes.map { it.lowercase().trimEnd('.') }.toSet()
@@ -127,7 +107,6 @@ object OsFingerprinter {
             val model = e.txtRecords["model"] ?: e.txtRecords["am"]
             val manufacturer = e.txtRecords["manufacturer"]
             when {
-                // AirPlay 2 foi licenciado para TVs de terceiros: o TXT entrega quem e.
                 manufacturer?.contains("Samsung", true) == true -> {
                     b.os(OsFamily.TIZEN, 30, "AirPlay anunciado por fabricante Samsung - TV Tizen.")
                     b.kind(DeviceKind.TV, 30)
@@ -195,8 +174,6 @@ object OsFingerprinter {
         }
     }
 
-    // ------------------------------------------------------------------ SSDP
-
     private fun scoreSsdp(e: DeviceEvidence, b: Ballot) {
         val server = e.ssdpServer ?: return
 
@@ -234,8 +211,6 @@ object OsFingerprinter {
         }
         if (target?.contains("MediaRenderer", true) == true) b.kind(DeviceKind.TV, 20)
     }
-
-    // ----------------------------------------------------------------- Portas
 
     private fun scorePorts(e: DeviceEvidence, b: Ballot) {
         val ports = e.openPorts
@@ -291,8 +266,6 @@ object OsFingerprinter {
         }
     }
 
-    // ------------------------------------------------------------------- TTL
-
     private fun scoreTtl(e: DeviceEvidence, b: Ballot) {
         val ttl = e.icmpTtl ?: return
         when (ttl) {
@@ -309,8 +282,6 @@ object OsFingerprinter {
             }
         }
     }
-
-    // ------------------------------------------------------------- Bluetooth
 
     private fun scoreBluetooth(e: DeviceEvidence, b: Ballot) {
         when (e.bluetoothMajorClass) {
@@ -368,8 +339,6 @@ object OsFingerprinter {
             else -> BluetoothCompanyIds.nameOf(e.bleCompanyId)?.let { b.manufacturer(it) }
         }
     }
-
-    // ---------------------------------------------------------------- Vendor
 
     private fun scoreVendor(e: DeviceEvidence, b: Ballot) {
         val vendor = OuiVendorTable.lookup(e.macAddress) ?: return
@@ -437,7 +406,6 @@ object OsFingerprinter {
     private const val MAJOR_IMAGING = 0x06
     private const val MAJOR_WEARABLE = 0x07
 
-    /** Urna de votos: acumula pontos, guarda o melhor rotulo textual visto e as justificativas. */
     private class Ballot {
         private val osScores = mutableMapOf<OsFamily, Int>()
         private val kindScores = mutableMapOf<DeviceKind, Int>()
@@ -476,10 +444,6 @@ object OsFingerprinter {
 
         fun topKind(): DeviceKind? = kindScores.maxByOrNull { it.value }?.key
 
-        /**
-         * Confianca = quao isolado ficou o vencedor (70%) + quanta evidencia houve no total (30%).
-         * Um unico voto fraco nao vira certeza so por ser o unico voto.
-         */
         fun confidence(): Float {
             val total = osScores.values.sum()
             if (total == 0) return 0f
@@ -488,7 +452,6 @@ object OsFingerprinter {
             return (share * 0.7f + volume * 0.3f).coerceIn(0f, 1f)
         }
 
-        /** Modelos da Apple vem como "AppleTV6,2" / "MacBookPro18,3" / "iPhone14,5". */
         fun applyAppleModel(raw: String) {
             manufacturer("Apple")
             model(raw)

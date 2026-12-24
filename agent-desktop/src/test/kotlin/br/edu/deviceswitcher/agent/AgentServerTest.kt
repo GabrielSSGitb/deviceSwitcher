@@ -17,19 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/**
- * Teste de integracao do agente: sobe o servidor de verdade e conversa com ele por HTTP.
- *
- * Isto cobre a parte mais perigosa do projeto. Um erro de autenticacao aqui significaria
- * um servico na rede que desliga a maquina para qualquer um que peca. Cada caminho de
- * recusa - codigo errado, assinatura invalida, pedido repetido, relogio fora de hora -
- * tem um teste proprio.
- *
- * O executor roda em modo simulacao: os testes exercitam o protocolo inteiro sem
- * desligar a maquina que esta rodando o build.
- */
 class AgentServerTest {
-
     private lateinit var server: AgentServer
     private lateinit var store: PairingStore
     private var port: Int = 0
@@ -154,8 +142,6 @@ class AgentServerTest {
         assertEquals(400, response.statusCode())
     }
 
-    // ----------------------------------------------------------------- apoio
-
     private fun pair(): String? {
         val code = store.currentPairingCode()
         val response = post(
@@ -212,7 +198,6 @@ class AgentServerTest {
 
     private fun uri(path: String): URI = URI.create("http://127.0.0.1:$port$path")
 
-    /** Porta efemera: rodar o teste em paralelo com o agente de verdade nao conflita. */
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }
 
     private companion object {

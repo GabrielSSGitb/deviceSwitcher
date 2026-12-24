@@ -44,18 +44,6 @@ import br.edu.deviceswitcher.core.designsystem.component.DeviceCard
 import br.edu.deviceswitcher.core.designsystem.component.RadarSweep
 import br.edu.deviceswitcher.core.model.DiscoveredDevice
 
-/**
- * Tela principal: radar, filtros e lista de dispositivos encontrados.
- *
- * ## Decisoes de interface
- * - **Varredura comeca por acao do usuario, nao sozinha.** Varrer a rede e mexer no
- *   radio sao operacoes visiveis para quem esta em volta; disparar isso ao abrir o app
- *   seria agir sem que o usuario tenha pedido.
- * - **A lista aparece durante a varredura**, nao so no fim. Os primeiros dispositivos
- *   surgem em menos de um segundo, enquanto a varredura completa leva doze.
- * - **Problemas de permissao viram um cartao acionavel** no topo, em vez de um alerta
- *   que some.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RadarScreen(
@@ -96,7 +84,13 @@ fun RadarScreen(
         floatingActionButton = {
             ScanButton(
                 isScanning = uiState.isScanning,
-                onStart = viewModel::startScan,
+                onStart = {
+                    if (uiState.needsPermissions) {
+                        onRequestPermissions(uiState.missingPermissions)
+                    } else {
+                        viewModel.startScan()
+                    }
+                },
                 onStop = viewModel::stopScan,
             )
         },
@@ -106,10 +100,11 @@ fun RadarScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) {
-            if (uiState.hasBlockingIssue) {
+            if (uiState.showsScannerIssues) {
                 ScannerIssuesCard(
-                    statuses = uiState.scannerStatuses,
+                    blocked = uiState.blockedScanners,
                     missingPermissions = uiState.missingPermissions,
+                    everythingBlocked = uiState.hasBlockingIssue,
                     onRequestPermissions = { onRequestPermissions(uiState.missingPermissions) },
                     modifier = Modifier.padding(16.dp),
                 )
@@ -228,7 +223,7 @@ private fun DeviceList(
             start = 16.dp,
             end = 16.dp,
             top = 8.dp,
-            bottom = 96.dp, // espaco para o botao flutuante nao cobrir o ultimo item
+            bottom = 96.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -262,8 +257,9 @@ private fun EmptyState(isScanning: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ScannerIssuesCard(
-    statuses: List<br.edu.deviceswitcher.core.data.ScannerStatus>,
+    blocked: List<br.edu.deviceswitcher.core.data.ScannerStatus>,
     missingPermissions: List<String>,
+    everythingBlocked: Boolean,
     onRequestPermissions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -272,8 +268,15 @@ private fun ScannerIssuesCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Nada pode ser procurado agora", style = MaterialTheme.typography.titleSmall)
-            statuses.forEach { status ->
+            Text(
+                text = if (everythingBlocked) {
+                    "Nada pode ser procurado agora"
+                } else {
+                    "Algumas tecnicas de busca estao fora"
+                },
+                style = MaterialTheme.typography.titleSmall,
+            )
+            blocked.forEach { status ->
                 Text(
                     text = "${status.displayName}: ${status.message}",
                     style = MaterialTheme.typography.bodySmall,

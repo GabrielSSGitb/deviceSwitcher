@@ -19,17 +19,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
-/**
- * Radar animado mostrado enquanto a varredura roda.
- *
- * E decorativo de proposito: a posicao angular dos pontos **nao** representa direcao.
- * O app nao tem como saber de que lado esta um aparelho - nem BLE nem Wi-Fi dao
- * angulo, so intensidade de sinal. Desenhar pontos em direcoes especificas seria
- * inventar informacao.
- *
- * O que o radar comunica de verdade e: a varredura esta rodando, e os aneis
- * correspondem as faixas de distancia de [ProximityBand].
- */
 @Composable
 fun RadarSweep(
     isScanning: Boolean,
@@ -65,7 +54,6 @@ fun RadarSweep(
             }
 
             if (isScanning) {
-                // Gradiente varrido: forte na borda de ataque, desaparecendo atras.
                 drawArc(
                     brush = Brush.sweepGradient(
                         colors = listOf(

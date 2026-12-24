@@ -1,6 +1,5 @@
 package br.edu.deviceswitcher.core.model
 
-/** Categoria funcional do dispositivo, usada para icone, filtro e ordenacao. */
 enum class DeviceKind(val label: String) {
     COMPUTER("Computador"),
     PHONE("Celular"),

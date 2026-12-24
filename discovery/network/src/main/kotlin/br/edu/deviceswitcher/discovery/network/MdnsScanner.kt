@@ -23,27 +23,11 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
-/**
- * Descoberta por mDNS / DNS-SD (o mesmo protocolo que a Apple chama de Bonjour).
- *
- * ## Por que esta e a melhor fonte de informacao
- * Os outros scanners deduzem; o mDNS **pergunta**. Um Chromecast anuncia o proprio
- * modelo no registro TXT `md`, um Mac anuncia `AppleTV6,2` ou `MacBookPro18,3`, uma
- * impressora anuncia o modelo em `ty`. E a unica tecnica, fora o agente companheiro,
- * que entrega modelo exato sem adivinhacao.
- *
- * ## Detalhe de implementacao que custa caro esquecer
- * O resolver antigo ([NsdManager.resolveService]) so aguenta **uma** resolucao por vez:
- * duas chamadas concorrentes devolvem `FAILURE_ALREADY_ACTIVE`. Dai o [resolveLock].
- * No Android 14+ existe `registerServiceInfoCallback`, que nao tem essa limitacao - e o
- * caminho preferido quando disponivel.
- */
 class MdnsScanner(
     private val context: Context,
     private val networkEnvironment: NetworkEnvironment,
     private val permissionChecker: PermissionChecker,
 ) : DeviceScanner {
-
     override val id: String = SCANNER_ID
     override val displayName: String = "mDNS / Bonjour"
     override val transport: Transport = Transport.WIFI
@@ -68,7 +52,6 @@ class MdnsScanner(
             return@callbackFlow
         }
 
-        // Sem a trava, o Wi-Fi do Android filtra o multicast e nada chega.
         val multicastLock = networkEnvironment.acquireMulticastLock("DeviceSwitcher-mdns")
         val listeners = mutableListOf<NsdManager.DiscoveryListener>()
 
@@ -77,7 +60,6 @@ class MdnsScanner(
                 override fun onDiscoveryStarted(type: String) = Unit
 
                 override fun onServiceFound(serviceInfo: NsdServiceInfo) {
-                    // onServiceFound so traz nome e tipo; host, porta e TXT exigem resolver.
                     launch {
                         val resolved = withTimeoutOrNull(RESOLVE_TIMEOUT_MILLIS) {
                             resolveLock.withLock { resolve(nsdManager, serviceInfo) }

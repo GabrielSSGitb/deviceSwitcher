@@ -20,33 +20,10 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-/**
- * Varredura Bluetooth Low Energy.
- *
- * ## O que o BLE acrescenta
- * E o unico transporte do app que entrega **distancia**: o RSSI de cada advertising,
- * combinado com a potencia calibrada, vira metros em [DistanceEstimator]. Rede local
- * nao tem equivalente - saber que um aparelho esta no mesmo Wi-Fi nao diz se ele esta
- * nesta sala ou dois andares acima.
- *
- * ## Duas limitacoes que a UI precisa comunicar
- * 1. **Endereco aleatorio**: iPhones e Androids modernos trocam o endereco BLE a cada
- *    poucos minutos justamente para nao serem rastreados. O mesmo aparelho pode
- *    aparecer com identidades diferentes entre varreduras - e o sistema funcionando
- *    como deveria, nao um bug.
- * 2. **Nome vazio**: a maioria dos advertisings nao inclui nome. Sem nome, resta o
- *    company ID do fabricante para a inferencia.
- *
- * ## Por que SCAN_MODE_LOW_LATENCY
- * O radio fica ligado o tempo todo durante a varredura, gastando mais bateria, em
- * troca de achar praticamente tudo nos primeiros segundos. Como a varredura e curta e
- * disparada pelo usuario, trocar bateria por cobertura e o acerto aqui.
- */
 class BleScanner(
     private val context: Context,
     private val permissionChecker: PermissionChecker,
 ) : DeviceScanner {
-
     override val id: String = SCANNER_ID
     override val displayName: String = "Bluetooth LE"
     override val transport: Transport = Transport.BLE
@@ -69,7 +46,7 @@ class BleScanner(
         return ScannerAvailability.Ready
     }
 
-    @SuppressLint("MissingPermission") // availability() ja garantiu a permissao
+    @SuppressLint("MissingPermission")
     override fun scan(config: ScanConfig): Flow<DeviceEvidence> = callbackFlow {
         if (!availability().isReady) {
             close()
@@ -126,8 +103,6 @@ class BleScanner(
         val record = result.scanRecord
         val txPower = record?.txPowerLevel?.takeIf { it != TX_POWER_UNAVAILABLE }
 
-        // Filtro de raio: o usuario pediu "aparelhos ate X metros" e o BLE e o unico
-        // transporte capaz de respeitar isso de fato.
         if (!estimator.isWithin(config.radiusMeters, result.rssi, txPower)) return null
 
         val companyId = record?.manufacturerSpecificData?.let { data ->
@@ -149,7 +124,6 @@ class BleScanner(
     companion object {
         const val SCANNER_ID = "ble"
 
-        /** Valor que o Android usa quando o advertising nao publica a potencia. */
         private const val TX_POWER_UNAVAILABLE = Int.MIN_VALUE
     }
 }

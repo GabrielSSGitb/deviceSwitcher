@@ -25,7 +25,6 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DefaultDeviceRepositoryTest {
-
     private class FakeScanner(
         override val id: String,
         private val availability: ScannerAvailability = ScannerAvailability.Ready,
@@ -203,7 +202,7 @@ class DefaultDeviceRepositoryTest {
         repo.devices.test {
             assertEquals(0, awaitItem().size)
             repo.scan(shortScan)
-            // Cada evidencia reagrega e republica: a UI ve a lista crescer.
+
             assertTrue(awaitItem().isNotEmpty())
             cancelAndIgnoreRemainingEvents()
         }
@@ -222,8 +221,6 @@ class DefaultDeviceRepositoryTest {
             ControlCommand(ControlCapability.POWER_OFF),
         )
 
-        // Nenhum controlador registrado neste teste: o resultado tem de dizer isso,
-        // em vez de fingir sucesso.
         assertTrue(result is ControlResult.Unsupported)
     }
 }

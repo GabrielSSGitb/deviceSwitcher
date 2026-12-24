@@ -9,28 +9,18 @@ import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
 
-/**
- * Descreve a rede local em que o celular esta, para os scanners saberem onde procurar.
- *
- * Toda a descoberta do app e restrita a esta sub-rede: e o que define, na pratica, o
- * "raio" de alcance pela internet/rede. Varrer fora disso seria escanear a rede de
- * outra pessoa.
- */
 class NetworkEnvironment(private val context: Context) {
-
     data class LocalNetwork(
         val localAddress: String,
         val prefixLength: Int,
         val interfaceName: String,
     ) {
-        /** Quantos hosts cabem na sub-rede, ja descontando rede e broadcast. */
         val hostCount: Int
             get() = if (prefixLength >= 31) 0 else (1 shl (32 - prefixLength)) - 2
 
         val isUsablyScoped: Boolean get() = prefixLength >= 16
     }
 
-    /** true quando ha rede com acesso local (Wi-Fi ou Ethernet), excluindo dados moveis. */
     fun isOnLocalNetwork(): Boolean {
         val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
         val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
@@ -38,14 +28,6 @@ class NetworkEnvironment(private val context: Context) {
             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
     }
 
-    /**
-     * Endereco IPv4 e mascara da interface ativa.
-     *
-     * Le direto de [NetworkInterface] em vez de `WifiManager.connectionInfo.ipAddress`
-     * porque aquele campo foi descontinuado, nao cobre Ethernet (TV box, emulador) e
-     * nao informa o tamanho do prefixo - sem o prefixo nao da para saber quais hosts
-     * varrer.
-     */
     fun currentNetwork(): LocalNetwork? {
         linkPropertiesNetwork()?.let { return it }
         return networkInterfaceFallback()
@@ -81,12 +63,6 @@ class NetworkEnvironment(private val context: Context) {
                 }
         }.getOrNull()
 
-    /**
-     * Enderecos a sondar, excluindo o proprio celular, a rede e o broadcast.
-     *
-     * @param limit teto de hosts. Uma /16 tem 65 534 hosts; sondar tudo levaria horas e
-     *   pareceria um ataque. O limite mantem a varredura dentro de algo razoavel.
-     */
     fun hostsToSweep(network: LocalNetwork, limit: Int): List<String> {
         if (!network.isUsablyScoped) return emptyList()
 
@@ -110,13 +86,6 @@ class NetworkEnvironment(private val context: Context) {
         return intToIpv4((localInt and mask) or mask.inv())
     }
 
-    /**
-     * Trava de multicast do Wi-Fi.
-     *
-     * Por economia de bateria o Android descarta pacotes multicast que nao sejam para o
-     * proprio aparelho. mDNS (224.0.0.251) e SSDP (239.255.255.250) sao multicast - sem
-     * esta trava a varredura simplesmente nao ve nada. Liberar e obrigatorio.
-     */
     fun acquireMulticastLock(tag: String): WifiManager.MulticastLock? =
         runCatching {
             context.getSystemService(WifiManager::class.java)

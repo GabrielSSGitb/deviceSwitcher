@@ -18,19 +18,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * ViewModel da tela de detalhe e de controle de um dispositivo.
- *
- * O dispositivo nao e passado por argumento de navegacao: a tela recebe so o
- * [deviceId] e **observa** o repositorio. Assim, se uma nova varredura enriquecer o
- * mesmo aparelho - descobrir o modelo, abrir um endpoint novo - a tela aberta se
- * atualiza sozinha, em vez de mostrar um retrato velho.
- */
 class DeviceDetailViewModel(
     private val deviceId: String,
     private val deviceRepository: DeviceRepository,
 ) : ViewModel() {
-
     private val localState = MutableStateFlow(LocalState())
 
     val uiState: StateFlow<DeviceDetailUiState> = combine(
@@ -51,11 +42,6 @@ class DeviceDetailViewModel(
         initialValue = DeviceDetailUiState(),
     )
 
-    /**
-     * Acoes destrutivas nunca executam direto: entram em [LocalState.pendingConfirmation]
-     * e so saem de la por [confirmPending]. Desligar a maquina de outra pessoa por um
-     * toque acidental nao tem desfazer.
-     */
     fun requestCapability(capability: ControlCapability) {
         if (capability.destructive) {
             localState.update { it.copy(pendingConfirmation = capability) }
@@ -132,8 +118,7 @@ class DeviceDetailViewModel(
                 it.copy(
                     isExecuting = false,
                     lastResult = result.toFeedback(),
-                    // Um resultado "precisa parear" ja abre o dialogo certo, em vez de
-                    // so informar o erro e deixar o usuario procurar o que fazer.
+
                     showPairingDialog = result is ControlResult.PairingRequired,
                 )
             }

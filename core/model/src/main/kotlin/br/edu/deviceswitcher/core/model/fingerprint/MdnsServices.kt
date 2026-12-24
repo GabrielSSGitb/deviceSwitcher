@@ -1,8 +1,6 @@
 package br.edu.deviceswitcher.core.model.fingerprint
 
-/** Tipos de servico DNS-SD que o app procura e sabe interpretar. */
 object MdnsServices {
-
     const val GOOGLE_CAST = "_googlecast._tcp"
     const val ANDROID_TV_REMOTE = "_androidtvremote2._tcp"
     const val ADB_TLS = "_adb-tls-connect._tcp"
@@ -23,7 +21,6 @@ object MdnsServices {
     const val HTTP = "_http._tcp"
     const val DEVICE_SWITCHER = "_deviceswitcher._tcp"
 
-    /** Conjunto registrado no NsdManager durante a varredura. */
     val discoverable: List<String> = listOf(
         DEVICE_SWITCHER, GOOGLE_CAST, ANDROID_TV_REMOTE, ADB_TLS, AIRPLAY, RAOP,
         COMPANION_LINK, DEVICE_INFO, SMB, WORKSTATION, SFTP, IPP, PRINTER, PDL,

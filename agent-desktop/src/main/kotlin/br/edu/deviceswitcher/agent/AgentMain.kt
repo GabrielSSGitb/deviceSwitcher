@@ -3,32 +3,6 @@ package br.edu.deviceswitcher.agent
 import br.edu.deviceswitcher.core.model.protocol.AgentProtocol
 import kotlin.system.exitProcess
 
-/**
- * Agente companheiro do DeviceSwitcher.
- *
- * Roda no computador que se quer controlar - Windows, macOS ou Linux - e e o unico
- * motivo pelo qual "desligar o PC pelo celular" sai do campo da promessa vaga.
- *
- * ## Por que um agente
- * Nenhum dos tres sistemas aceita um comando de desligamento vindo da rede sem
- * configuracao previa do dono da maquina. Isso nao e uma falha: um sistema que
- * aceitasse "desligue-se" de qualquer vizinho de rede seria indefensavel. O agente e a
- * autorizacao explicita - instalada pelo dono, pareada com um codigo que so aparece no
- * terminal da propria maquina, e desinstalavel a qualquer momento.
- *
- * ## Como rodar
- * ```
- * ./gradlew :agent-desktop:fatJar
- * java -jar agent-desktop/build/libs/device-switcher-agent.jar
- * ```
- *
- * Argumentos opcionais:
- * - `--port=48915`      porta HTTP de comandos
- * - `--discovery=48916` porta UDP que responde ao broadcast de descoberta
- * - `--reset`           apaga todos os pareamentos e sai
- * - `--dry-run`         registra os comandos no log em vez de executa-los (util na
- *                       apresentacao do trabalho: mostra o fluxo sem desligar o notebook)
- */
 fun main(args: Array<String>) {
     val options = AgentOptions.parse(args)
 
@@ -67,7 +41,6 @@ fun main(args: Array<String>) {
         },
     )
 
-    // O processo fica vivo pelos servidores; a thread principal so espera.
     Thread.currentThread().join()
 }
 
@@ -105,7 +78,6 @@ private fun printBanner(identity: SystemIdentity, options: AgentOptions, store: 
 private const val BANNER_WIDTH = 64
 private const val ID_PREVIEW = 8
 
-/** Argumentos de linha de comando. */
 data class AgentOptions(
     val commandPort: Int = AgentProtocol.DEFAULT_COMMAND_PORT,
     val discoveryPort: Int = AgentProtocol.DEFAULT_DISCOVERY_PORT,

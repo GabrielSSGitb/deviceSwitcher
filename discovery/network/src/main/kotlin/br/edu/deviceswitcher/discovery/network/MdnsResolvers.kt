@@ -10,16 +10,7 @@ import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-/**
- * Adapta as duas APIs de resolucao mDNS do Android para uma unica funcao suspensa.
- *
- * O Android 14 substituiu `resolveService` por `registerServiceInfoCallback`. As duas
- * sao baseadas em callback e nenhuma e cancelavel do jeito que uma corrotina espera -
- * por isso o uso de [suspendCancellableCoroutine] com `invokeOnCancellation` para nao
- * vazar listener quando a varredura e interrompida.
- */
 internal object MdnsResolvers {
-
     private val callbackExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "mdns-resolver").apply { isDaemon = true }
     }

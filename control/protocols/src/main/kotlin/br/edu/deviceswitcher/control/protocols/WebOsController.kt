@@ -21,31 +21,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 
-/**
- * Controla TVs LG pelo SSAP (Simple Service Access Protocol), o WebSocket que a propria
- * LG usa no app LG ThinQ.
- *
- * ## Fluxo
- * 1. Abre WebSocket em `ws://<ip>:3000`.
- * 2. Manda um pedido `register` com o manifesto de permissoes.
- * 3. **A TV mostra um aviso na tela e espera o dono apertar OK no controle.**
- * 4. Aceito, a TV devolve uma `client-key` permanente, guardada em [PairingSecretStore].
- * 5. Nas proximas vezes o `register` ja vai com a chave e nao pede confirmacao.
- * 6. `ssap://system/turnOff` coloca a TV em standby.
- *
- * ## O passo 3 e proposital, nao um obstaculo
- * Sem ele, qualquer app na rede desligaria a TV da casa inteira. A confirmacao fisica
- * na tela e o que prova que quem mandou o comando tem acesso ao ambiente. O app respeita
- * isso: um endpoint webOS nasce com `requiresPairing = true` e a UI oferece "parear"
- * antes de oferecer "desligar".
- */
 class WebOsController(
     private val secretStore: PairingSecretStore,
     private val ioDispatcher: CoroutineDispatcher,
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val client: OkHttpClient = defaultClient(),
 ) : DeviceController {
-
     override val id: String = CONTROLLER_ID
     override val displayName: String = "LG webOS"
 
@@ -136,16 +117,9 @@ class WebOsController(
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(3, TimeUnit.SECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS) // WebSocket fica aberto
+            .readTimeout(0, TimeUnit.MILLISECONDS)
             .build()
 
-        /**
-         * Manifesto de permissoes exigido pelo `register`.
-         *
-         * A TV mostra ao usuario o que o app esta pedindo. A lista abaixo e o minimo
-         * para desligar e mexer no volume - pedir mais do que se usa seria pedir ao
-         * dono da TV que autorize algo sem motivo.
-         */
         internal fun registerPayload(clientKey: String?): JsonObject = buildJsonObject {
             put("type", "register")
             put("id", "register_0")

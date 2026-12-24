@@ -2,9 +2,7 @@ package br.edu.deviceswitcher.core.data
 
 import br.edu.deviceswitcher.discovery.api.ScannerAvailability
 
-/** Estado da varredura, consumido direto pela UI. */
 sealed interface ScanState {
-
     data object Idle : ScanState
 
     data class Running(
@@ -18,16 +16,11 @@ sealed interface ScanState {
         val deviceCount: Int,
     ) : ScanState
 
-    /**
-     * Nenhum scanner pode rodar. Guarda o motivo de cada um para a UI oferecer a acao
-     * certa - pedir permissao, ligar o Bluetooth ou conectar no Wi-Fi.
-     */
     data class Blocked(
         val reasons: List<ScannerStatus>,
     ) : ScanState
 }
 
-/** Situacao de um scanner individual, para a UI mostrar o que esta ou nao participando. */
 data class ScannerStatus(
     val scannerId: String,
     val displayName: String,

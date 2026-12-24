@@ -19,14 +19,7 @@ import br.edu.deviceswitcher.core.model.DeviceKind
 import br.edu.deviceswitcher.core.model.ProximityBand
 import br.edu.deviceswitcher.core.model.Transport
 
-/**
- * Traducao de conceitos do dominio para simbolos visuais.
- *
- * Fica no design system, e nao nas telas, para que o mesmo [DeviceKind] nunca apareca
- * com icones diferentes em lugares diferentes do app.
- */
 object DeviceVisuals {
-
     fun iconFor(kind: DeviceKind): ImageVector = when (kind) {
         DeviceKind.COMPUTER -> Icons.Filled.Computer
         DeviceKind.PHONE -> Icons.Filled.Smartphone
@@ -46,11 +39,6 @@ object DeviceVisuals {
         Transport.BLUETOOTH_CLASSIC, Transport.BLE -> Icons.Filled.Bluetooth
     }
 
-    /**
-     * Quantos aneis do radar acender. Quanto mais perto, mais cheio.
-     * [ProximityBand.SAME_NETWORK] fica em zero porque nao ha distancia conhecida - e
-     * melhor nao acender nada do que sugerir uma proximidade que o app nao mediu.
-     */
     fun radarRingsFor(band: ProximityBand): Int = when (band) {
         ProximityBand.IMMEDIATE -> 3
         ProximityBand.NEAR -> 2

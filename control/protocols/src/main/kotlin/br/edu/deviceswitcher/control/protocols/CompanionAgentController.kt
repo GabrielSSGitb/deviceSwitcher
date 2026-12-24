@@ -25,22 +25,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/**
- * Desliga, reinicia, suspende e bloqueia computadores que rodam o agente companheiro.
- *
- * ## Por que este e o unico caminho real para desktops
- * Windows, macOS e Linux nao aceitam "desligue-se" vindo da rede. Nao e limitacao de
- * API do Android: simplesmente nao existe esse servico ligado por padrao em nenhum dos
- * tres. O que existe sao solucoes que exigem configuracao do dono da maquina - conta de
- * dominio com WMI/RPC no Windows, SSH no Linux e no macOS. O agente e a versao
- * explicita e minima dessa mesma ideia: um servico que o dono instala e autoriza.
- *
- * ## Como o comando e autenticado
- * Cada requisicao leva `timestamp`, `nonce` e uma assinatura HMAC-SHA256 do conjunto
- * `metodo|caminho|timestamp|nonce|corpo`, usando o segredo trocado no pareamento.
- * Quem capturar o trafego nao consegue reenviar o comando depois da janela de
- * [AgentProtocol.TIMESTAMP_TOLERANCE_SECONDS], nem forjar um novo sem o segredo.
- */
 class CompanionAgentController(
     private val secretStore: PairingSecretStore,
     private val deviceId: String,
@@ -49,7 +33,6 @@ class CompanionAgentController(
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val client: OkHttpClient = defaultClient(),
 ) : DeviceController {
-
     override val id: String = CONTROLLER_ID
     override val displayName: String = "Agente DeviceSwitcher"
 
@@ -85,7 +68,7 @@ class CompanionAgentController(
         return withContext(ioDispatcher) {
             runCatching {
                 client.newCall(request).execute().use { response ->
-                    val payload = response.body?.string().orEmpty()
+                    val payload = response.body.string()
                     val parsed = json.decodeFromString<PairResponse>(payload)
                     val issuedSecret = parsed.secret
                     if (parsed.ok && issuedSecret != null) {
@@ -146,10 +129,9 @@ class CompanionAgentController(
         return withContext(ioDispatcher) {
             runCatching {
                 client.newCall(request).execute().use { response ->
-                    val payload = response.body?.string().orEmpty()
+                    val payload = response.body.string()
                     when {
                         response.code == HTTP_UNAUTHORIZED -> {
-                            // O agente foi reinstalado ou o pareamento foi revogado la.
                             secretStore.forget(keyOf(endpoint))
                             ControlResult.PairingRequired(
                                 controllerId = id,
@@ -203,10 +185,6 @@ class CompanionAgentController(
         private const val MILLIS_PER_SECOND = 1000L
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-        /**
-         * Timeouts curtos de proposito: o agente esta na mesma LAN, a poucos
-         * milissegundos. Esperar 30 s por um host que nao responde so trava a UI.
-         */
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(5, TimeUnit.SECONDS)

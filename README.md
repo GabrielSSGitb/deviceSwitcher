@@ -128,6 +128,17 @@ sozinha dá conta.
 | `BleScanner` | Celulares, wearables, fones, IoT | Company ID + **distância em metros** |
 | `BluetoothClassicScanner` | Caixas de som, fones, carros, PCs antigos | Class of Device |
 
+A varredura de sub-rede roda em duas fases. A primeira checa *vida* em cada endereço —
+ICMP mais oito portas indicativas. Só quem respondeu passa pela segunda, que sonda a
+lista completa de portas.
+
+Fase única seria inviável: numa /24, sondar 24 portas em 253 endereços dá ~6 000
+conexões de 300 ms. Como cada `connect` bloqueia uma thread inteira esperando o timeout
+e `Dispatchers.IO` tem 64 threads, isso levaria ~30 s — mais que o dobro da janela de
+varredura, que seria cortada no meio. Pelo mesmo motivo os sockets usam
+`limitedParallelism(256)` em vez do pool padrão: são threads praticamente ociosas
+esperando rede, e não faz sentido limitá-las ao número de núcleos.
+
 ### 3.1 Fusão de evidências
 
 O mesmo notebook aparece em cinco técnicas ao mesmo tempo. Sem fusão, a lista mostraria
@@ -259,6 +270,7 @@ Documentadas aqui porque são decisões de plataforma, não descuidos:
 
 | Limitação | Causa | O que o app faz |
 |---|---|---|
+| **Android 16+ bloqueia a rede local** | A permissão de runtime `ACCESS_LOCAL_NETWORK` passou a ser exigida; sem ela **toda** conexão a endereço local falha com `EPERM` | Declarada no manifesto e pedida junto das demais permissões de varredura |
 | **MAC dos vizinhos indisponível** | Android 10+ bloqueou `/proc/net/arp` por privacidade; não há API substituta | O usuário pode digitar o MAC; o agente informa o próprio |
 | **Endereço BLE muda sozinho** | iPhones e Androids rotacionam o endereço para não serem rastreados | O mesmo aparelho pode reaparecer com outra identidade entre varreduras |
 | **Tráfego em texto claro liberado globalmente** | A configuração de segurança de rede do Android aceita domínios e IPs literais, mas **não** faixas CIDR | O app só monta URL a partir de endereço da própria sub-rede |
@@ -307,6 +319,22 @@ java -jar agent-desktop/build/libs/device-switcher-agent.jar --dry-run
 
 # Testes
 ./gradlew test
+```
+
+### Rodando no emulador
+
+O emulador **não tem rádio Bluetooth** e o broadcast UDP não atravessa a NAT, então os
+scanners de Bluetooth e o `AgentBeaconScanner` ficam sem resultado. Ainda assim dá para
+demonstrar o fluxo inteiro do agente sem celular físico: a varredura de sub-rede
+encontra o **PC hospedeiro em `10.0.2.2`** (a NAT encaminha TCP para o host) e o identifica
+como Windows pelas portas SMB/RPC, e o mDNS atravessa até a rede real.
+
+```bash
+# criar o dispositivo virtual (uma vez)
+avdmanager create avd --name DeviceSwitcher_API37   --package "system-images;android-37.0;google_apis_playstore;x86_64" --device pixel_7
+
+emulator -avd DeviceSwitcher_API37
+./gradlew :app:installDebug
 ```
 
 ### Roteiro de demonstração

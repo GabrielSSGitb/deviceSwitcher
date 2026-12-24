@@ -5,13 +5,6 @@ import br.edu.deviceswitcher.core.data.ScannerStatus
 import br.edu.deviceswitcher.core.model.DeviceKind
 import br.edu.deviceswitcher.core.model.DiscoveredDevice
 
-/**
- * Tudo que a tela de radar precisa desenhar, num unico objeto imutavel.
- *
- * Estado em um objeto so - em vez de varios `StateFlow` separados - garante que a UI
- * nunca renderize uma combinacao impossivel, como "varredura terminada" junto de uma
- * lista ainda vazia de um ciclo anterior.
- */
 data class RadarUiState(
     val devices: List<DiscoveredDevice> = emptyList(),
     val scanState: ScanState = ScanState.Idle,
@@ -22,7 +15,6 @@ data class RadarUiState(
 ) {
     val isScanning: Boolean get() = scanState is ScanState.Running
 
-    /** Permissoes que ainda faltam, juntas e sem repeticao, para um unico pedido ao sistema. */
     val missingPermissions: List<String>
         get() = scannerStatuses
             .mapNotNull {
@@ -42,11 +34,16 @@ data class RadarUiState(
                     device.identity.summary.contains(searchQuery, ignoreCase = true)
             }
 
+    val needsPermissions: Boolean get() = missingPermissions.isNotEmpty()
+
     val hasBlockingIssue: Boolean
         get() = scannerStatuses.isNotEmpty() && scannerStatuses.none { it.isReady }
+
+    val showsScannerIssues: Boolean get() = needsPermissions || hasBlockingIssue
+
+    val blockedScanners: List<ScannerStatus> get() = scannerStatuses.filterNot { it.isReady }
 }
 
-/** Filtros da barra de chips. */
 enum class DeviceFilter(val label: String) {
     ALL("Todos"),
     CONTROLLABLE("Controlaveis"),

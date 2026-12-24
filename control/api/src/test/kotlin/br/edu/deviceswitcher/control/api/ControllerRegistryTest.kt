@@ -9,12 +9,11 @@ import br.edu.deviceswitcher.core.model.DiscoveredDevice
 import br.edu.deviceswitcher.core.model.Transport
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ControllerRegistryTest {
-
-    /** Controlador de teste com comportamento programavel. */
     private class FakeController(
         override val id: String,
         private val result: ControlResult,
@@ -95,7 +94,6 @@ class ControllerRegistryTest {
 
     @Test
     fun `quando o endpoint preferido falha o registro tenta o proximo`() = runTest {
-        // companion-agent vem antes de roku-ecp na ordem de preferencia.
         val falha = FakeController(
             "companion-agent",
             ControlResult.Failed("companion-agent", "timeout"),
@@ -143,6 +141,44 @@ class ControllerRegistryTest {
 
         assertTrue(result is ControlResult.PairingRequired)
         assertEquals(0, controller.executions)
+    }
+
+    @Test
+    fun `endpoint pareado deixa de ser marcado como pendente`() = runTest {
+        val registry = ControllerRegistry(
+            listOf(
+                FakeController(
+                    "companion-agent",
+                    ControlResult.Accepted("companion-agent", "ok"),
+                    paired = true,
+                ),
+            ),
+        )
+
+        val resolved = registry.withPairingState(
+            device(endpoint("companion-agent", requiresPairing = true)),
+        )
+
+        assertTrue(resolved.canExecuteNow(ControlCapability.POWER_OFF))
+    }
+
+    @Test
+    fun `endpoint ainda nao pareado continua pendente`() = runTest {
+        val registry = ControllerRegistry(
+            listOf(
+                FakeController(
+                    "companion-agent",
+                    ControlResult.Accepted("companion-agent", "ok"),
+                    paired = false,
+                ),
+            ),
+        )
+
+        val resolved = registry.withPairingState(
+            device(endpoint("companion-agent", requiresPairing = true)),
+        )
+
+        assertFalse(resolved.canExecuteNow(ControlCapability.POWER_OFF))
     }
 
     @Test

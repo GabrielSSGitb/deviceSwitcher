@@ -18,16 +18,11 @@ import br.edu.deviceswitcher.feature.settings.SettingsViewModel
 import java.net.URLDecoder
 import java.net.URLEncoder
 
-/** Rotas do app. Centralizadas para evitar string solta espalhada pelo codigo. */
 object Routes {
     const val RADAR = "radar"
     const val SETTINGS = "settings"
     const val DEVICE_DETAIL = "device/{deviceId}"
 
-    /**
-     * Ids de dispositivo sao coisas como `mac:a4:83:e7:11:22:33` - cheios de `:` e `/`,
-     * que o Navigation interpreta como separadores de rota. Codificar para URL resolve.
-     */
     fun deviceDetail(deviceId: String): String =
         "device/" + URLEncoder.encode(deviceId, Charsets.UTF_8.name())
 }
@@ -39,7 +34,6 @@ fun DeviceSwitcherNavHost(
     navController: NavHostController = rememberNavController(),
 ) {
     NavHost(navController = navController, startDestination = Routes.RADAR) {
-
         composable(Routes.RADAR) {
             val viewModel: RadarViewModel = viewModel(
                 factory = RadarViewModel.factory(
@@ -65,8 +59,6 @@ fun DeviceSwitcherNavHost(
             val deviceId = URLDecoder.decode(encoded, Charsets.UTF_8.name())
 
             val viewModel: DeviceDetailViewModel = viewModel(
-                // A chave amarra o ViewModel ao dispositivo: abrir outro aparelho cria
-                // uma instancia nova em vez de reaproveitar o estado do anterior.
                 key = deviceId,
                 factory = DeviceDetailViewModel.factory(
                     deviceId = deviceId,

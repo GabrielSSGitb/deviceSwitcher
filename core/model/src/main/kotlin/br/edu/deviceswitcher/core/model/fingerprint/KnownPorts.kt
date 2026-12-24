@@ -1,14 +1,6 @@
 package br.edu.deviceswitcher.core.model.fingerprint
 
-/**
- * Portas TCP que valem a pena sondar e o que cada uma denuncia.
- *
- * A lista e curta de proposito: cada porta custa uma conexao por host, e sondar 1024
- * portas em 254 hosts transformaria o app num scanner agressivo. Estas 24 portas cobrem
- * identificacao de plataforma e descoberta de endpoints de controle.
- */
 object KnownPorts {
-
     const val SSH = 22
     const val DNS = 53
     const val HTTP = 80
@@ -34,7 +26,6 @@ object KnownPorts {
     const val IOS_LOCKDOWN = 62078
     const val DEVICE_SWITCHER_AGENT = 48915
 
-    /** Ordem importa: o scanner sonda as mais informativas primeiro e pode parar cedo. */
     val probeList: List<Int> = listOf(
         DEVICE_SWITCHER_AGENT, SMB, RDP, SSH, IOS_LOCKDOWN, ADB,
         ROKU_ECP, CAST_HTTP, CAST_TLS, SAMSUNG_WS, SAMSUNG_WSS, WEBOS_SSAP,
