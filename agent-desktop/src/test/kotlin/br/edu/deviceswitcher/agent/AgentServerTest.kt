@@ -38,6 +38,9 @@ class AgentServerTest {
             store = store,
             executor = PowerCommandExecutor(dryRun = true),
             commandPort = port,
+            // Estes testes exercitam o fluxo seguro (pareamento + HMAC); o modo aberto
+            // tem seus proprios testes em AgentOpenModeTest.
+            requirePairing = true,
         )
         server.start()
     }

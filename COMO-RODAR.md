@@ -29,10 +29,12 @@ agente que estiverem rodando, e só reinstala o app.
    acha nada.
 2. **Procurar** — leva ~12 s. Os primeiros aparelhos surgem em menos de um segundo.
 3. **Tocar no computador** da lista. No emulador o PC hospedeiro é o `10.0.2.2`.
-4. **Parear** — digite o código de 6 dígitos da janela do agente. Vale 15 minutos e
-   muda a cada uso; se der "código vencido", pegue o novo na janela.
-5. **Desligar** — escolha o aviso prévio e confirme. Em simulação, a janela do agente
-   mostra o comando que seria executado.
+4. **Desligar** — escolha o aviso prévio e confirme, direto. O agente roda em **modo
+   aberto** por padrão e não pede pareamento. Em simulação, a janela do agente mostra
+   o comando que seria executado.
+
+   > Para exigir pareamento (código de 6 dígitos + assinatura), rode o agente com
+   > `--require-pairing`. Aí a tela de detalhe mostra o botão **Parear** antes das ações.
 
 ---
 

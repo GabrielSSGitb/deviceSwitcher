@@ -34,7 +34,11 @@ data class DeviceEvidence(
     val reportedModel: String? = null,
     val reportedManufacturer: String? = null,
     val reportedCapabilities: Set<ControlCapability> = emptySet(),
+    val reportedNetworkAddresses: Set<String> = emptySet(),
+    val reportedGateway: String? = null,
+    val reportedDnsServers: Set<String> = emptySet(),
     val agentPort: Int? = null,
+    val agentRequiresPairing: Boolean = true,
 ) {
     val correlationKey: String
         get() = macAddress?.let { "mac:${it.lowercase()}" }

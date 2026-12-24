@@ -20,12 +20,14 @@ fun main(args: Array<String>) {
         store = store,
         executor = executor,
         commandPort = options.commandPort,
+        requirePairing = options.requirePairing,
     )
     val beacon = DiscoveryResponder(
         identity = identity,
         store = store,
         commandPort = options.commandPort,
         discoveryPort = options.discoveryPort,
+        requirePairing = options.requirePairing,
     )
 
     printBanner(identity, options, store)
@@ -52,6 +54,10 @@ private fun printBanner(identity: SystemIdentity, options: AgentOptions, store: 
     println("  Sistema ....... ${identity.os} ${identity.osVersion} (${identity.architecture})")
     identity.model?.let { println("  Modelo ........ $it") }
     identity.macAddress?.let { println("  MAC ........... $it") }
+    identity.gateway?.let { println("  Gateway ....... $it") }
+    if (identity.ipv4Addresses.isNotEmpty()) {
+        println("  IPs ........... ${identity.ipv4Addresses.joinToString(", ")}")
+    }
     println("  Comandos em ... http://${identity.localAddress}:${options.commandPort}")
     println("  Descoberta em . UDP ${options.discoveryPort}")
     if (options.dryRun) {
@@ -59,19 +65,24 @@ private fun printBanner(identity: SystemIdentity, options: AgentOptions, store: 
     }
     println("-".repeat(BANNER_WIDTH))
 
-    val paired = store.pairedDevices()
-    if (paired.isEmpty()) {
-        println("  Nenhum celular pareado ainda.")
+    if (options.requirePairing) {
+        val paired = store.pairedDevices()
+        if (paired.isEmpty()) {
+            println("  Nenhum celular pareado ainda.")
+        } else {
+            println("  Celulares pareados:")
+            paired.forEach { println("    - ${it.deviceName} (${it.deviceId.take(ID_PREVIEW)}...)") }
+        }
+        println()
+        println("  MODO SEGURO - exige pareamento.")
+        println("  CODIGO DE PAREAMENTO:  ${store.currentPairingCode()}")
+        println()
+        println("  Digite esse codigo no app para autorizar este computador.")
+        println("  Ele vale por ${PairingStore.CODE_LIFETIME_MINUTES} minutos e muda a cada uso.")
     } else {
-        println("  Celulares pareados:")
-        paired.forEach { println("    - ${it.deviceName} (${it.deviceId.take(ID_PREVIEW)}...)") }
+        println("  MODO ABERTO - qualquer aparelho na rede local pode enviar comandos,")
+        println("  sem pareamento. Use --require-pairing para exigir codigo + assinatura.")
     }
-
-    println()
-    println("  CODIGO DE PAREAMENTO:  ${store.currentPairingCode()}")
-    println()
-    println("  Digite esse codigo no app para autorizar este computador.")
-    println("  Ele vale por ${PairingStore.CODE_LIFETIME_MINUTES} minutos e muda a cada uso.")
     println("=".repeat(BANNER_WIDTH))
 }
 
@@ -83,6 +94,9 @@ data class AgentOptions(
     val discoveryPort: Int = AgentProtocol.DEFAULT_DISCOVERY_PORT,
     val reset: Boolean = false,
     val dryRun: Boolean = false,
+    // Modo aberto por padrao: o app desliga sem parear. --require-pairing liga o fluxo
+    // seguro (codigo de 6 digitos + assinatura HMAC em cada comando).
+    val requirePairing: Boolean = false,
 ) {
     companion object {
         fun parse(args: Array<String>): AgentOptions {
@@ -99,6 +113,7 @@ data class AgentOptions(
 
                     arg == "--reset" -> options.copy(reset = true)
                     arg == "--dry-run" -> options.copy(dryRun = true)
+                    arg == "--require-pairing" -> options.copy(requirePairing = true)
                     else -> options
                 }
             }

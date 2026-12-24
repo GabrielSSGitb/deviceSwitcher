@@ -90,11 +90,17 @@ class CompanionAgentController(
 
     override suspend fun execute(endpoint: ControlEndpoint, command: ControlCommand): ControlResult {
         val secret = secretStore.secretFor(keyOf(endpoint))
-            ?: return ControlResult.PairingRequired(
+
+        // Sem segredo guardado:
+        //  - endpoint exige pareamento  -> pede para parear;
+        //  - agente em modo aberto       -> envia sem assinatura (o agente aceita).
+        if (secret == null && endpoint.requiresPairing) {
+            return ControlResult.PairingRequired(
                 controllerId = id,
                 instructions = "Pareie com este computador: rode o agente nele e digite aqui o " +
                     "codigo de 6 digitos que aparecer no terminal.",
             )
+        }
 
         val body = json.encodeToString(
             CommandRequest(
@@ -104,27 +110,32 @@ class CompanionAgentController(
             ),
         )
 
-        val timestamp = System.currentTimeMillis() / MILLIS_PER_SECOND
-        val nonce = newNonce()
-        val signature = HmacSigner.sign(
-            secret = secret,
-            payload = AgentProtocol.signingPayload(
-                method = "POST",
-                path = AgentProtocol.PATH_COMMAND,
-                timestampSeconds = timestamp,
-                nonce = nonce,
-                body = body,
-            ),
-        )
-
-        val request = Request.Builder()
+        val builder = Request.Builder()
             .url(urlFor(endpoint, AgentProtocol.PATH_COMMAND))
             .post(body.toRequestBody(JSON_MEDIA_TYPE))
             .header(AgentProtocol.HEADER_DEVICE_ID, deviceId)
-            .header(AgentProtocol.HEADER_TIMESTAMP, timestamp.toString())
-            .header(AgentProtocol.HEADER_NONCE, nonce)
-            .header(AgentProtocol.HEADER_SIGNATURE, signature)
-            .build()
+
+        // So assina quando ha segredo. Em modo aberto o comando vai sem assinatura.
+        if (secret != null) {
+            val timestamp = System.currentTimeMillis() / MILLIS_PER_SECOND
+            val nonce = newNonce()
+            val signature = HmacSigner.sign(
+                secret = secret,
+                payload = AgentProtocol.signingPayload(
+                    method = "POST",
+                    path = AgentProtocol.PATH_COMMAND,
+                    timestampSeconds = timestamp,
+                    nonce = nonce,
+                    body = body,
+                ),
+            )
+            builder
+                .header(AgentProtocol.HEADER_TIMESTAMP, timestamp.toString())
+                .header(AgentProtocol.HEADER_NONCE, nonce)
+                .header(AgentProtocol.HEADER_SIGNATURE, signature)
+        }
+
+        val request = builder.build()
 
         return withContext(ioDispatcher) {
             runCatching {

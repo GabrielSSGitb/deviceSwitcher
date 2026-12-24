@@ -14,6 +14,9 @@ data class SystemIdentity(
     val manufacturer: String?,
     val macAddress: String?,
     val localAddress: String,
+    val ipv4Addresses: List<String> = emptyList(),
+    val gateway: String? = null,
+    val dnsServers: List<String> = emptyList(),
 ) {
     val isWindows: Boolean get() = os.contains("windows", ignoreCase = true)
     val isMac: Boolean get() = os.contains("mac", ignoreCase = true)
@@ -28,7 +31,6 @@ data class SystemIdentity(
 
             return SystemIdentity(
                 hostname = hostname(),
-
                 os = normalizeOsName(osName),
                 osVersion = friendlyVersion(osName, osVersion),
                 architecture = arch,
@@ -36,8 +38,52 @@ data class SystemIdentity(
                 manufacturer = hardwareManufacturer(osName),
                 macAddress = macOf(address),
                 localAddress = address?.hostAddress ?: "127.0.0.1",
+                ipv4Addresses = allIpv4Addresses(),
+                gateway = defaultGateway(osName),
+                dnsServers = dnsServers(osName),
             )
         }
+
+        private fun allIpv4Addresses(): List<String> = runCatching {
+            NetworkInterface.getNetworkInterfaces().toList()
+                .filter { it.isUp && !it.isLoopback }
+                .flatMap { it.inetAddresses.toList() }
+                .filterIsInstance<Inet4Address>()
+                .filterNot { it.isLinkLocalAddress }
+                .mapNotNull { it.hostAddress }
+                .distinct()
+        }.getOrDefault(emptyList())
+
+        /**
+         * Gateway padrao - o "Default Gateway" do ipconfig. Cada sistema expoe isso de
+         * um jeito; a leitura e best-effort e simplesmente fica nula se nao der.
+         */
+        private fun defaultGateway(osName: String): String? = when {
+            osName.contains("windows", ignoreCase = true) ->
+                runCommand("powershell", "-NoProfile", "-Command", GATEWAY_PS)
+
+            osName.contains("mac", ignoreCase = true) ->
+                runCommand("sh", "-c", "route -n get default 2>/dev/null | awk '/gateway/ {print \$2}'")
+
+            else ->
+                runCommand("sh", "-c", "ip route show default 2>/dev/null | awk '{print \$3; exit}'")
+        }?.lines()?.firstOrNull { IPV4_PATTERN.matches(it.trim()) }?.trim()
+
+        private fun dnsServers(osName: String): List<String> = when {
+            osName.contains("windows", ignoreCase = true) ->
+                runCommand("powershell", "-NoProfile", "-Command", DNS_PS)
+
+            else ->
+                runCatching { java.io.File("/etc/resolv.conf").readText() }
+                    .getOrNull()
+                    ?.lines()
+                    ?.filter { it.trim().startsWith("nameserver") }
+                    ?.joinToString("\n") { it.trim().removePrefix("nameserver").trim() }
+        }?.lines()
+            ?.map { it.trim() }
+            ?.filter { IPV4_PATTERN.matches(it) }
+            ?.distinct()
+            ?: emptyList()
 
         private fun hostname(): String =
             System.getenv("COMPUTERNAME")
@@ -131,5 +177,15 @@ data class SystemIdentity(
 
         private const val ROUTE_PROBE_HOST = "8.8.8.8"
         private const val ROUTE_PROBE_PORT = 53
+
+        private val IPV4_PATTERN = Regex("""\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}""")
+
+        private const val GATEWAY_PS =
+            "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | " +
+                "Sort-Object RouteMetric | Select-Object -First 1).NextHop"
+
+        private const val DNS_PS =
+            "Get-DnsClientServerAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | " +
+                "Select-Object -ExpandProperty ServerAddresses"
     }
 }

@@ -76,6 +76,14 @@ class DeviceAggregator(
         val bluetooth = group.firstNotNullOfOrNull { it.bluetoothAddress }
         val ports = group.flatMapTo(mutableSetOf()) { it.openPorts }
         val services = group.flatMapTo(mutableSetOf()) { it.serviceTypes }
+        val agentEvidence = group.firstOrNull { it.source == DeviceSource.COMPANION_AGENT }
+
+        // "ipconfig" do aparelho: todos os IPv4 que o agente reporta, mais o IP visto
+        // na rede. Sem agente, so o IP descoberto - e o maximo que o Android deixa saber.
+        val networkAddresses = buildSet {
+            group.forEach { addAll(it.reportedNetworkAddresses) }
+            ip?.let { add(it) }
+        }
 
         return DiscoveredDevice(
             id = stableIdFor(mac, bluetooth, ip, group),
@@ -88,13 +96,16 @@ class DeviceAggregator(
             bluetoothAddress = bluetooth,
             openPorts = ports,
             services = services,
+            networkAddresses = networkAddresses,
+            gateway = group.firstNotNullOfOrNull { it.reportedGateway },
+            dnsServers = group.flatMapTo(mutableSetOf()) { it.reportedDnsServers },
             signal = signalFor(group, hasIp = ip != null),
             endpoints = endpointResolver.resolve(
                 ipAddress = ip,
                 macAddress = mac,
                 openPorts = ports,
                 identity = identity,
-                agentEvidence = group.firstOrNull { it.source == DeviceSource.COMPANION_AGENT },
+                agentEvidence = agentEvidence,
             ),
             firstSeenEpochMs = group.minOf { it.observedAtEpochMs },
             lastSeenEpochMs = group.maxOf { it.observedAtEpochMs },
@@ -164,29 +175,21 @@ class ControlEndpointResolver {
                     controllerId = CONTROLLER_AGENT,
                     host = host,
                     port = agentEvidence.agentPort ?: KnownPorts.DEVICE_SWITCHER_AGENT,
-                    capabilities = agentEvidence.reportedCapabilities.ifEmpty {
-                        setOf(
-                            ControlCapability.POWER_OFF,
-                            ControlCapability.REBOOT,
-                            ControlCapability.SLEEP,
-                            ControlCapability.LOCK,
-                        )
-                    },
-                    requiresPairing = true,
+                    capabilities = agentEvidence.reportedCapabilities.ifEmpty { AGENT_DEFAULT_CAPABILITIES },
+                    // O proprio agente decide se exige pareamento. Em modo aberto ele
+                    // anuncia requiresPairing=false e o app executa sem parear.
+                    requiresPairing = agentEvidence.agentRequiresPairing,
                 ),
             )
         } else if (host != null && KnownPorts.DEVICE_SWITCHER_AGENT in openPorts) {
+            // Porta do agente aberta, mas sem beacon/status: nao sabemos o modo dele,
+            // entao assumimos o mais seguro e pedimos pareamento.
             add(
                 ControlEndpoint(
                     controllerId = CONTROLLER_AGENT,
                     host = host,
                     port = KnownPorts.DEVICE_SWITCHER_AGENT,
-                    capabilities = setOf(
-                        ControlCapability.POWER_OFF,
-                        ControlCapability.REBOOT,
-                        ControlCapability.SLEEP,
-                        ControlCapability.LOCK,
-                    ),
+                    capabilities = AGENT_DEFAULT_CAPABILITIES,
                     requiresPairing = true,
                 ),
             )
@@ -267,5 +270,12 @@ class ControlEndpointResolver {
         const val CONTROLLER_WOL = "wake-on-lan"
 
         const val WOL_PORT = 9
+
+        private val AGENT_DEFAULT_CAPABILITIES = setOf(
+            ControlCapability.POWER_OFF,
+            ControlCapability.REBOOT,
+            ControlCapability.SLEEP,
+            ControlCapability.LOCK,
+        )
     }
 }

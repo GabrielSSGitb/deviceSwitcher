@@ -1,7 +1,5 @@
 package br.edu.deviceswitcher.agent
 
-import br.edu.deviceswitcher.core.model.ControlCapability
-import br.edu.deviceswitcher.core.model.protocol.AgentBeacon
 import br.edu.deviceswitcher.core.model.protocol.AgentProtocol
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -12,6 +10,7 @@ class DiscoveryResponder(
     private val store: PairingStore,
     private val commandPort: Int,
     private val discoveryPort: Int,
+    private val requirePairing: Boolean,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     @Volatile
@@ -51,33 +50,17 @@ class DiscoveryResponder(
             val probe = String(packet.data, 0, packet.length, Charsets.UTF_8).trim()
             if (probe != AgentProtocol.DISCOVERY_PROBE) continue
 
-            val payload = json.encodeToString(buildBeacon()).toByteArray(Charsets.UTF_8)
+            val beacon = BeaconFactory.build(
+                identity = identity,
+                commandPort = commandPort,
+                requirePairing = requirePairing,
+                alreadyPaired = store.pairedDevices().isNotEmpty(),
+            )
+            val payload = json.encodeToString(beacon).toByteArray(Charsets.UTF_8)
             runCatching {
                 udpSocket.send(DatagramPacket(payload, payload.size, packet.address, packet.port))
             }.onFailure { println("Falha ao responder descoberta: ${it.message}") }
         }
-    }
-
-    private fun buildBeacon() = AgentBeacon(
-        agentId = identity.hostname,
-        hostname = identity.hostname,
-        os = identity.os,
-        osVersion = identity.osVersion,
-        architecture = identity.architecture,
-        model = identity.model,
-        manufacturer = identity.manufacturer,
-        macAddress = identity.macAddress,
-        commandPort = commandPort,
-        capabilities = supportedCapabilities().map { it.name },
-        alreadyPaired = store.pairedDevices().isNotEmpty(),
-    )
-
-    private fun supportedCapabilities(): List<ControlCapability> = buildList {
-        add(ControlCapability.POWER_OFF)
-        add(ControlCapability.REBOOT)
-        add(ControlCapability.SLEEP)
-
-        if (!identity.isMac) add(ControlCapability.LOCK)
     }
 
     private companion object {

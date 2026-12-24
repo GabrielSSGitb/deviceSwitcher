@@ -29,7 +29,7 @@ Então o app faz o que é real. A tabela abaixo é o escopo honesto do projeto:
 | Android / Android TV | ✅ | ✅ | ❌ | Exigiria ADB pareado ou app do fabricante |
 | iPhone / iPad | ✅ | ✅ | ❌ | A Apple não expõe nada disso, e não há contorno |
 | Impressoras, roteadores, IoT | ✅ | ⚠️ parcial | ❌ | Identificados, não controlados |
-| Qualquer PC com o agente | ✅ | ✅ | ✅ **desligamento real** | HTTP autenticado com HMAC-SHA256 |
+| Qualquer PC com o agente | ✅ | ✅ | ✅ **desligamento real** | Modo aberto (padrao, sem parear) ou HMAC-SHA256 (`--require-pairing`) |
 
 Além de desligar, o app oferece **Wake-on-LAN** (ligar) para máquinas cujo endereço MAC
 seja conhecido, e volume / mudo / play-pause nas TVs.
@@ -139,6 +139,13 @@ varredura, que seria cortada no meio. Pelo mesmo motivo os sockets usam
 `limitedParallelism(256)` em vez do pool padrão: são threads praticamente ociosas
 esperando rede, e não faz sentido limitá-las ao número de núcleos.
 
+Quando a varredura encontra a porta do agente aberta, o app consulta o endpoint
+`/v1/status` por HTTP e recebe o retrato exato da maquina: SO, versao, modelo, MAC e
+**todos os enderecos do ipconfig** (IPv4, gateway, DNS). Isso vale mesmo quando o beacon
+UDP nao chegou - por exemplo, atraves da NAT do emulador, que encaminha TCP mas descarta
+broadcast. E a razao de o MAC aparecer (e o Wake-on-LAN ficar disponivel) mesmo sem o
+app poder le-lo pela rede.
+
 ### 3.1 Fusão de evidências
 
 O mesmo notebook aparece em cinco técnicas ao mesmo tempo. Sem fusão, a lista mostraria
@@ -205,7 +212,18 @@ rede"** — o app diz que não sabe, em vez de inventar um número.
 `:agent-desktop` é um JAR de ~2,8 MB que o **dono da máquina** instala. Ele é a
 autorização explícita que o sistema operacional não dá sozinho.
 
-**Segurança, em cinco camadas:**
+### Modo aberto x modo seguro
+
+Por padrao o agente roda em **modo aberto**: aceita comandos de qualquer aparelho na
+rede local, sem pareamento. E o fluxo mais simples para demonstrar - o app desliga a
+maquina direto, sem codigo. A unica barreira e a restricao a IPs privados: o agente
+recusa conexoes que nao venham da rede local, mesmo que a porta seja exposta por engano.
+
+Rodar com `--require-pairing` liga o **modo seguro**, com as cinco camadas abaixo. A
+escolha e do dono da maquina: o agente anuncia o modo no beacon, e o app se adapta -
+mostra "Parear" so quando o agente exige.
+
+**Modo seguro - cinco camadas:**
 
 1. **Código de pareamento** impresso no terminal da própria máquina. Quem não está ali
    fisicamente não consegue ler. Vale 15 minutos e troca a cada uso.

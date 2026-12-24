@@ -20,6 +20,9 @@ class AgentServer(
     private val store: PairingStore,
     private val executor: PowerCommandExecutor,
     private val commandPort: Int,
+    // Modo aberto (padrao): aceita comandos de qualquer aparelho na rede local, sem
+    // assinatura. Com requirePairing=true, exige pareamento + HMAC em cada comando.
+    private val requirePairing: Boolean = false,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) {
     private var server: HttpServer? = null
@@ -49,18 +52,17 @@ class AgentServer(
         server = null
     }
 
+    // Devolve o retrato completo da maquina (SO, modelo, MAC, enderecos ipconfig).
+    // E por aqui que o app enriquece um host quando acha a porta do agente na varredura,
+    // mesmo quando o beacon UDP nao chegou (ex.: atraves da NAT do emulador).
     private fun handleStatus(exchange: HttpExchange) {
-        respond(
-            exchange,
-            HTTP_OK,
-            json.encodeToString(
-                CommandResponse(
-                    ok = true,
-                    message = "${identity.hostname} - ${identity.os} ${identity.osVersion}",
-                    executedAtEpochSeconds = nowSeconds(),
-                ),
-            ),
+        val beacon = BeaconFactory.build(
+            identity = identity,
+            commandPort = commandPort,
+            requirePairing = requirePairing,
+            alreadyPaired = store.pairedDevices().isNotEmpty(),
         )
+        respond(exchange, HTTP_OK, json.encodeToString(beacon))
     }
 
     private fun handlePair(exchange: HttpExchange) {
@@ -105,50 +107,12 @@ class AgentServer(
         }
 
         val body = exchange.requestBody.readBytes().toString(Charsets.UTF_8)
-        val headers = exchange.requestHeaders
 
-        val deviceId = headers.getFirst(AgentProtocol.HEADER_DEVICE_ID)
-        val timestamp = headers.getFirst(AgentProtocol.HEADER_TIMESTAMP)?.toLongOrNull()
-        val nonce = headers.getFirst(AgentProtocol.HEADER_NONCE)
-        val signature = headers.getFirst(AgentProtocol.HEADER_SIGNATURE)
-
-        if (deviceId == null || timestamp == null || nonce == null || signature == null) {
-            respondCommand(exchange, HTTP_BAD_REQUEST, false, "Cabecalhos de autenticacao ausentes.")
-            return
-        }
-
-        val secret = store.secretFor(deviceId)
-        if (secret == null) {
-            respondCommand(exchange, HTTP_UNAUTHORIZED, false, "Este celular nao esta pareado.")
-            return
-        }
-
-        if (abs(nowSeconds() - timestamp) > AgentProtocol.TIMESTAMP_TOLERANCE_SECONDS) {
-            respondCommand(
-                exchange,
-                HTTP_UNAUTHORIZED,
-                false,
-                "Horario do pedido fora da janela aceita. Verifique o relogio dos aparelhos.",
-            )
-            return
-        }
-
-        if (!usedNonces.add(nonce)) {
-            respondCommand(exchange, HTTP_UNAUTHORIZED, false, "Este pedido ja foi usado.")
-            return
-        }
-        pruneNonces()
-
-        val expectedPayload = AgentProtocol.signingPayload(
-            method = "POST",
-            path = AgentProtocol.PATH_COMMAND,
-            timestampSeconds = timestamp,
-            nonce = nonce,
-            body = body,
-        )
-        if (!HmacSigner.verify(secret, expectedPayload, signature)) {
-            respondCommand(exchange, HTTP_UNAUTHORIZED, false, "Assinatura invalida.")
-            return
+        // Em modo seguro, a autenticacao HMAC roda antes de qualquer coisa. Em modo
+        // aberto, ela e pulada - a unica barreira e o filtro de rede local em handle().
+        if (requirePairing) {
+            val recusa = autenticar(exchange, body)
+            if (recusa) return
         }
 
         val request = runCatching { json.decodeFromString<CommandRequest>(body) }.getOrNull()
@@ -167,6 +131,58 @@ class AgentServer(
             outcome.success,
             outcome.message,
         )
+    }
+
+    /**
+     * Valida assinatura, janela de tempo e nonce (modo seguro).
+     * @return true quando ja respondeu com recusa; o chamador deve parar.
+     */
+    private fun autenticar(exchange: HttpExchange, body: String): Boolean {
+        val headers = exchange.requestHeaders
+        val deviceId = headers.getFirst(AgentProtocol.HEADER_DEVICE_ID)
+        val timestamp = headers.getFirst(AgentProtocol.HEADER_TIMESTAMP)?.toLongOrNull()
+        val nonce = headers.getFirst(AgentProtocol.HEADER_NONCE)
+        val signature = headers.getFirst(AgentProtocol.HEADER_SIGNATURE)
+
+        if (deviceId == null || timestamp == null || nonce == null || signature == null) {
+            respondCommand(exchange, HTTP_BAD_REQUEST, false, "Cabecalhos de autenticacao ausentes.")
+            return true
+        }
+
+        val secret = store.secretFor(deviceId)
+        if (secret == null) {
+            respondCommand(exchange, HTTP_UNAUTHORIZED, false, "Este celular nao esta pareado.")
+            return true
+        }
+
+        if (abs(nowSeconds() - timestamp) > AgentProtocol.TIMESTAMP_TOLERANCE_SECONDS) {
+            respondCommand(
+                exchange,
+                HTTP_UNAUTHORIZED,
+                false,
+                "Horario do pedido fora da janela aceita. Verifique o relogio dos aparelhos.",
+            )
+            return true
+        }
+
+        if (!usedNonces.add(nonce)) {
+            respondCommand(exchange, HTTP_UNAUTHORIZED, false, "Este pedido ja foi usado.")
+            return true
+        }
+        pruneNonces()
+
+        val expectedPayload = AgentProtocol.signingPayload(
+            method = "POST",
+            path = AgentProtocol.PATH_COMMAND,
+            timestampSeconds = timestamp,
+            nonce = nonce,
+            body = body,
+        )
+        if (!HmacSigner.verify(secret, expectedPayload, signature)) {
+            respondCommand(exchange, HTTP_UNAUTHORIZED, false, "Assinatura invalida.")
+            return true
+        }
+        return false
     }
 
     private fun handle(exchange: HttpExchange, block: () -> Unit) {

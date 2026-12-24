@@ -35,6 +35,7 @@ class SubnetSweepScanner(
     override val transport: Transport = Transport.WIFI
 
     private val socketDispatcher = ioDispatcher.limitedParallelism(SOCKET_PARALLELISM)
+    private val agentStatus = AgentStatusQuery(socketDispatcher)
 
     override fun availability(): ScannerAvailability {
         val missing = permissionChecker.missingFrom(permissionChecker.localNetworkPermissions())
@@ -76,6 +77,13 @@ class SubnetSweepScanner(
                         liveness.copy(openPorts = fullPorts)
                             .toEvidence(host, arpCache[host], hostname = resolveHostname(host)),
                     )
+
+                    // Porta do agente aberta: pergunta direto a ele quem e. Traz SO,
+                    // modelo, MAC e todos os enderecos do ipconfig - inclusive quando o
+                    // beacon UDP nao chegou (ex.: atraves da NAT do emulador).
+                    if (KnownPorts.DEVICE_SWITCHER_AGENT in fullPorts) {
+                        agentStatus.fetch(host, KnownPorts.DEVICE_SWITCHER_AGENT)?.let { send(it) }
+                    }
                 }
             }
         }

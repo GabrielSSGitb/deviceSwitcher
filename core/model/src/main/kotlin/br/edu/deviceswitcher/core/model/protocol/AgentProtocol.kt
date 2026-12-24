@@ -46,6 +46,10 @@ data class AgentBeacon(
     @SerialName("command_port") val commandPort: Int = AgentProtocol.DEFAULT_COMMAND_PORT,
     @SerialName("capabilities") val capabilities: List<String> = emptyList(),
     @SerialName("paired") val alreadyPaired: Boolean = false,
+    @SerialName("requires_pairing") val requiresPairing: Boolean = true,
+    @SerialName("ipv4") val ipv4Addresses: List<String> = emptyList(),
+    @SerialName("gateway") val gateway: String? = null,
+    @SerialName("dns") val dnsServers: List<String> = emptyList(),
 )
 
 @Serializable

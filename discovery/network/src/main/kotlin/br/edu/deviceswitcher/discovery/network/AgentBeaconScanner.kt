@@ -121,7 +121,11 @@ class AgentBeaconScanner(
         reportedCapabilities = capabilities.mapNotNullTo(mutableSetOf()) { name ->
             runCatching { ControlCapability.valueOf(name) }.getOrNull()
         },
+        reportedNetworkAddresses = ipv4Addresses.toSet(),
+        reportedGateway = gateway,
+        reportedDnsServers = dnsServers.toSet(),
         agentPort = commandPort,
+        agentRequiresPairing = requiresPairing,
         openPorts = setOf(commandPort),
     )
 

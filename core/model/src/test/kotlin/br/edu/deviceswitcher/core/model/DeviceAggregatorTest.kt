@@ -99,6 +99,68 @@ class DeviceAggregatorTest {
     }
 
     @Test
+    fun `agente em modo aberto permite desligar sem parear`() {
+        val device = aggregator.aggregate(
+            listOf(
+                evidence(DeviceSource.COMPANION_AGENT) {
+                    copy(
+                        ipAddress = "192.168.0.20",
+                        reportedOs = "Windows 11",
+                        agentPort = KnownPorts.DEVICE_SWITCHER_AGENT,
+                        agentRequiresPairing = false,
+                    )
+                },
+            ),
+        ).single()
+
+        assertTrue(ControlCapability.POWER_OFF in device.capabilities)
+        assertTrue(
+            "modo aberto: o endpoint nao deveria exigir pareamento",
+            device.canExecuteNow(ControlCapability.POWER_OFF),
+        )
+    }
+
+    @Test
+    fun `agente em modo seguro continua exigindo pareamento`() {
+        val device = aggregator.aggregate(
+            listOf(
+                evidence(DeviceSource.COMPANION_AGENT) {
+                    copy(
+                        ipAddress = "192.168.0.21",
+                        reportedOs = "Windows 11",
+                        agentPort = KnownPorts.DEVICE_SWITCHER_AGENT,
+                        agentRequiresPairing = true,
+                    )
+                },
+            ),
+        ).single()
+
+        assertTrue(ControlCapability.POWER_OFF in device.capabilities)
+        assertFalse(device.canExecuteNow(ControlCapability.POWER_OFF))
+    }
+
+    @Test
+    fun `enderecos do ipconfig reportados pelo agente aparecem no dispositivo`() {
+        val device = aggregator.aggregate(
+            listOf(
+                evidence(DeviceSource.COMPANION_AGENT) {
+                    copy(
+                        ipAddress = "192.168.0.22",
+                        reportedOs = "Windows 11",
+                        reportedNetworkAddresses = setOf("192.168.0.22", "172.17.0.1"),
+                        reportedGateway = "192.168.0.1",
+                        agentRequiresPairing = false,
+                    )
+                },
+            ),
+        ).single()
+
+        assertTrue("192.168.0.22" in device.networkAddresses)
+        assertTrue("172.17.0.1" in device.networkAddresses)
+        assertEquals("192.168.0.1", device.gateway)
+    }
+
+    @Test
     fun `Roku ganha endpoint de desligar sem exigir pareamento`() {
         val device = aggregator.aggregate(
             listOf(

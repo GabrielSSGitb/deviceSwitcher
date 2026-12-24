@@ -263,6 +263,18 @@ private fun NetworkCard(device: DiscoveredDevice, onEditMac: () -> Unit) {
             device.ipAddress?.let { LabeledMono("Endereco IP", it) }
             device.bluetoothAddress?.let { LabeledMono("Endereco Bluetooth", it) }
             LabeledMono("Endereco MAC", device.macAddress ?: "nao disponivel")
+            device.gateway?.let { LabeledMono("Gateway", it) }
+
+            // Enderecos do ipconfig - so o agente consegue reportar todos. Mostra apenas
+            // quando ha mais de um alem do IP ja exibido acima.
+            val extraAddresses = device.networkAddresses.filter { it != device.ipAddress }
+            if (extraAddresses.isNotEmpty()) {
+                Text("Outros enderecos (ipconfig):", style = MaterialTheme.typography.labelLarge)
+                extraAddresses.sorted().forEach { Text(it, style = MonoLabel) }
+            }
+            if (device.dnsServers.isNotEmpty()) {
+                LabeledMono("DNS", device.dnsServers.sorted().joinToString(", "))
+            }
 
             Text(
                 text = "Proximidade: ${device.signal.proximity.label}" +
