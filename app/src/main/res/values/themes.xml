@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Tema de plataforma usado so antes do Compose assumir (splash do sistema).
+      Toda a aparencia real vem de DeviceSwitcherTheme, em :core:designsystem.
+    -->
+    <style name="Theme.DeviceSwitcher" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
