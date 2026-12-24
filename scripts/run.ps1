@@ -37,10 +37,31 @@ function Aviso($texto) { Write-Host "    $texto" -ForegroundColor Yellow }
 function Ok($texto) { Write-Host "    $texto" -ForegroundColor Green }
 function Erro($texto) { Write-Host "    $texto" -ForegroundColor Red }
 
+# Roda o adb e devolve o stdout como texto, sem derrubar o script.
+#
+# Dois problemas do adb no PowerShell 5.1, resolvidos aqui:
+#  1. O adb escreve em stderr (ex.: "* daemon not running"). Com
+#     ErrorActionPreference='Stop', qualquer linha de stderr de um .exe vira erro fatal.
+#     Baixar o nivel para 'SilentlyContinue' localmente e redirecionar com 2>$null
+#     neutraliza isso.
+#  2. 'adb start-server' forka um daemon que herda os handles do processo. Redirecionar
+#     para ARQUIVO (Start-Process -Wait) trava, porque o -Wait espera o daemon - que
+#     nunca sai. Por isso usamos o operador de chamada, que deixa o daemon se desprender
+#     normalmente, como num shell comum.
+function AdbSaida {
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Argumentos)
+    $anterior = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
+    try {
+        (& $Adb @Argumentos 2>$null) | Out-String
+    } finally {
+        $ErrorActionPreference = $anterior
+    }
+}
+
 function DispositivoConectado {
-    $saida = & $Adb devices 2>$null
-    $linhas = $saida | Where-Object { $_ -match '\tdevice$' }
-    return ($linhas | Measure-Object).Count -gt 0
+    $saida = AdbSaida devices
+    return ($saida -split "`n" | Where-Object { $_ -match '\tdevice\s*$' } | Measure-Object).Count -gt 0
 }
 
 function CentralizarEmulador {
@@ -86,6 +107,10 @@ Write-Host '=================================================' -ForegroundColor 
 Write-Host '  DeviceSwitcher - subindo o ambiente completo' -ForegroundColor White
 Write-Host '=================================================' -ForegroundColor White
 
+# Sobe o daemon do adb antes de qualquer consulta, isolando a mensagem "* daemon not
+# running" que sairia em stderr na primeira chamada e derrubaria o script.
+AdbSaida start-server | Out-Null
+
 # --------------------------------------------------------------- 1. emulador
 
 if ($SemEmulador) {
@@ -107,10 +132,10 @@ if ($SemEmulador) {
             -ArgumentList '-avd', $Avd, '-gpu', 'swangle', '-no-boot-anim', '-netdelay', 'none', '-netspeed', 'full' `
             -WindowStyle Normal
 
-        & $Adb wait-for-device
+        AdbSaida wait-for-device | Out-Null
         $limite = (Get-Date).AddMinutes(5)
         while ((Get-Date) -lt $limite) {
-            $pronto = (& $Adb shell getprop sys.boot_completed 2>$null) -replace '\s', ''
+            $pronto = (AdbSaida shell getprop sys.boot_completed) -replace '\s', ''
             if ($pronto -eq '1') { break }
             Start-Sleep -Seconds 3
         }
@@ -136,19 +161,22 @@ if (-not (Test-Path $JarAgente)) {
 
 $emUso = Get-NetTCPConnection -LocalPort 48915 -State Listen -ErrorAction SilentlyContinue
 if ($emUso) {
-    Ok 'Agente ja esta rodando na porta 48915.'
+    # Nao da para saber o modo de um agente ja rodando so pela porta. Avisa em vez de
+    # reaproveitar em silencio - foi o que gerou a confusao do "Simulado:" antes.
+    Aviso 'Ja existe um agente rodando na porta 48915 - reaproveitando (modo desconhecido).'
+    Aviso 'Para garantir o modo, feche a janela do agente atual e rode de novo.'
 } else {
     if ($Real) {
-        Aviso 'MODO REAL: os comandos de desligar vao desligar este computador.'
+        Aviso 'MODO REAL: "Desligar" vai desligar ESTE computador de verdade.'
         $argumentos = "-jar `"$JarAgente`""
     } else {
-        Ok 'Modo simulacao (-Real para valer de verdade).'
+        Ok 'Modo simulacao - "Desligar" so registra o comando. Use --real para valer.'
         $argumentos = "-jar `"$JarAgente`" --dry-run"
     }
-    # Janela propria: e nela que o codigo de pareamento aparece.
+    # Janela propria: e nela que o banner (e o codigo, no modo seguro) aparece.
     Start-Process -FilePath 'cmd.exe' -ArgumentList '/k', "title Agente DeviceSwitcher && java $argumentos"
     Start-Sleep -Seconds 3
-    Ok 'Agente iniciado em uma janela separada - o codigo de pareamento esta la.'
+    Ok 'Agente iniciado em uma janela separada.'
 }
 
 # -------------------------------------------------------------------- 3. app
@@ -186,15 +214,22 @@ Write-Host ''
 Write-Host '=================================================' -ForegroundColor White
 Write-Host '  Tudo no ar. No app:' -ForegroundColor White
 Write-Host ''
+$passo = 1
 if (-not $ComPermissoes) {
-    Write-Host '  1. Toque em "Conceder permissoes" e aceite as quatro'
-    Write-Host '  2. Toque em "Procurar" e espere ~12 s'
-} else {
-    Write-Host '  1. Toque em "Procurar" e espere ~12 s'
+    Write-Host "  $passo. Toque em 'Conceder permissoes' e aceite as quatro"; $passo++
 }
-Write-Host '  3. Abra o computador da lista (10.0.2.2 no emulador)'
-Write-Host '  4. "Parear" com o codigo da janela do agente'
-Write-Host '  5. "Desligar" e confirme'
+Write-Host "  $passo. Toque em 'Procurar' e espere ~12 s"; $passo++
+Write-Host "  $passo. Abra o computador da lista (10.0.2.2 no emulador)"; $passo++
+Write-Host "  $passo. Toque em 'Desligar' e confirme (modo aberto - sem parear)"
+Write-Host ''
+if ($Real) {
+    Write-Host '  ATENCAO: o agente esta em MODO REAL.' -ForegroundColor Red
+    Write-Host '  Ao confirmar "Desligar", ESTE computador desliga de verdade -' -ForegroundColor Red
+    Write-Host '  junto com o emulador e esta sessao. Salve tudo antes.' -ForegroundColor Red
+    Write-Host '  Escolha um aviso previo (10/30/60s); para abortar: shutdown /a' -ForegroundColor Red
+} else {
+    Write-Host '  (Modo simulacao: "Desligar" so registra o comando na janela do agente.)' -ForegroundColor Yellow
+}
 Write-Host ''
 Write-Host '=================================================' -ForegroundColor White
 Write-Host ''
